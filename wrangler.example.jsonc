@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "anderx-vpn-bot",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": [],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true, "redact_query_string": true },
+  "triggers": { "crons": ["0 * * * *"] },
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "anderx-vpn-bot",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "WEBAPP_URL": "https://your-worker.example.org/app",
+    "ALLOWED_ORIGINS": "",
+    "BROADCAST_CHUNK": "35"
+  }
+}

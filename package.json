@@ -1,0 +1,15 @@
+{
+  "name": "anderx-vpn-bot",
+  "version": "2.3.2",
+  "private": true,
+  "license": "MIT",
+  "description": "Telegram VPN-service bot and Mini App for Cloudflare Workers and D1",
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "wrangler dev --local --test-scheduled",
+    "build": "wrangler deploy --config wrangler.example.jsonc --dry-run --outdir .wrangler/build",
+    "test": "node --test"
+  },
+  "devDependencies": { "wrangler": "4.171.0" }
+}

@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="anderx-version" content="2.3.2">
+<meta name="theme-color" content="#04030c">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>پنل AnderX vpn-bot</title>
+<style nonce="__NONCE__">
+:root{--bg:#05040d;--s1:#120e2c;--s2:#1a1440;--line:#3b2f72;--tx:#f5f3ff;--mu:#a9a6d6;--a1:#22d3ee;--a2:#8b5cf6;--a3:#e879f9;--ok:#2dd4bf;--warn:#fbbf24;--bad:#fb7185;--grad:linear-gradient(135deg,var(--a1),var(--a2) 58%,var(--a3));color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);background:radial-gradient(900px 520px at 80% -12%,rgba(139,92,246,.42) 0,transparent 62%),radial-gradient(760px 420px at 4% 62%,rgba(34,211,238,.20) 0,transparent 60%),radial-gradient(600px 380px at 50% 110%,rgba(45,212,191,.16) 0,transparent 60%),var(--bg);font:400 14px/1.8 Vazirmatn,Tahoma,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #a9b8ff;outline-offset:2px}
+.hidden{display:none!important}
+.sprite{position:absolute;width:0;height:0}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:.3px;word-break:break-all}
+.muted{color:var(--mu)}.small{font-size:12px}
+#login{min-height:100vh;display:grid;place-items:center;padding:96px 16px 24px}
+.lcard{width:min(400px,100%);padding:0 28px 26px;border:1px solid transparent;border-radius:26px;text-align:center;background:linear-gradient(var(--s1),var(--s1)) padding-box,linear-gradient(135deg,#3d7bff,#8a4dff 55%,#d34dff) border-box;box-shadow:0 30px 80px #0009,0 0 70px #5b3df022}
+.mascot{width:128px;height:128px;margin:-70px auto 6px;animation:bob 3.4s ease-in-out infinite}
+.mascot svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 14px #0007)}
+.paw{transition:transform .4s cubic-bezier(.34,1.56,.64,1);transform-box:fill-box;transform-origin:center}
+.mascot[data-cover="1"] .pl{transform:translate(8px,-30px) rotate(15deg)}
+.mascot[data-cover="1"] .pr{transform:translate(-8px,-30px) rotate(-15deg)}
+.ear{transform-box:fill-box;transform-origin:50% 100%;animation:wig 4.4s ease-in-out infinite}.ear.r{animation-delay:.8s}
+@keyframes bob{50%{transform:translateY(-7px)}}@keyframes wig{50%{transform:rotate(5deg)}}
+.lcard h1{margin:12px 0 4px;font-size:23px;font-weight:800;line-height:1.5}
+.lcard p{margin:0 0 18px;color:var(--mu)}
+.pw{position:relative}
+input,select,textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#090c1e}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:#6a5be0;outline:none;box-shadow:0 0 0 3px #6a5be033}
+.pw input{direction:ltr;text-align:left;padding-inline-end:46px}
+.eye{position:absolute;inset-block:0;inset-inline-end:6px;width:38px;border:0;background:none;color:var(--mu);display:grid;place-items:center}
+.go{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin-top:14px;padding:0 20px;overflow:hidden;border:0;border-radius:14px;background:var(--grad);font-weight:800;font-size:15px}
+.go:disabled{opacity:.9;cursor:default}
+.door{width:32px;height:40px;border-radius:5px;background:#0006;position:relative;overflow:hidden;perspective:160px}
+.door:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 60% 55%,#fff9,transparent 70%);opacity:0;transition:opacity .4s}
+.leaf{position:absolute;inset:0;border-radius:5px;background:linear-gradient(135deg,#9db4ff,#6a5be0);transform-origin:right center;transition:transform .5s}
+.go.busy .leaf{transform:rotateY(78deg)}.go.busy .door:before{opacity:1}
+.lerr{min-height:44px;margin:12px 0 0;font-size:13px;color:var(--bad)}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{padding:24px 14px;border-left:1px solid var(--line);background:#080a18cc;display:flex;flex-direction:column;gap:26px}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px}
+.mark{width:46px;height:46px;border-radius:14px;background:#05070f;box-shadow:0 0 0 1px #3a3f8f,0 0 24px #5b3df044}
+.brand b{display:block;font-size:16px;font-weight:800;white-space:nowrap}.brand small{color:var(--mu);font-size:12px}
+nav{display:grid;gap:6px}
+nav button{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid transparent;border-radius:12px;background:none;color:var(--mu);text-align:right}
+nav button:hover{color:var(--tx);background:#12183a}
+nav button[aria-current=page]{color:#fff;background:linear-gradient(90deg,#1b2160,#2a1d63);border-color:#4a4aa8}
+.cnt{margin-right:auto;min-width:22px;padding:0 7px;border-radius:99px;background:var(--grad);font-size:12px;font-weight:600;text-align:center}
+.side .out{margin-top:auto}
+main{padding:28px clamp(16px,3vw,40px) 56px;min-width:0}
+h1.ttl{margin:0 0 4px;font-size:26px;font-weight:800;line-height:1.4}
+.sub{margin:0 0 22px;color:var(--mu)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:#12183a;font-size:13px}
+.btn:hover{border-color:#4a4aa8}.btn:disabled{opacity:.55;cursor:wait}
+.btn.pri{border:0;background:var(--grad);font-weight:600}
+.btn.ok{color:var(--ok);border-color:#1f6a58;background:#0c2a2a}
+.btn.bad{color:var(--bad);border-color:#6b2b3a;background:#2a1020}
+.btn.tog[aria-pressed=true]{color:#fff;border-color:#6a5be0;background:#1b1f58;font-weight:600}
+.btn.sm{padding:5px 10px}
+.btn .i{width:16px;height:16px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.queue{border:1px solid transparent;border-radius:20px;padding:22px;background:linear-gradient(var(--s1),var(--s1)) padding-box,linear-gradient(135deg,#3d7bff,#8a4dff 55%,#d34dff) border-box;box-shadow:0 0 60px #5b3df01f}
+.qh{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.qh h2{margin:0;font-size:22px;font-weight:800;line-height:1.5}.qh p{margin:0;color:var(--mu)}
+.qrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.thumb{width:44px;height:52px;border-radius:9px;display:grid;place-items:center;color:#8d98d8;background:repeating-linear-gradient(135deg,#171d44 0 6px,#121739 6px 12px);border:1px solid var(--line)}
+.qrow b{display:block;line-height:1.5}
+.meta{display:flex;gap:4px 16px;flex-wrap:wrap;color:var(--mu);font-size:12px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);margin:22px 0 12px;border-block:1px solid var(--line)}
+.strip div{padding:14px 18px;border-inline-start:1px solid var(--line)}.strip div:first-child{border:0}
+.strip small{display:block;color:var(--mu);font-size:12px}.strip b{font-size:21px;font-weight:800}.strip b span{font-size:12px;font-weight:400;color:var(--mu)}
+.mini{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.mini span{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mu);font-size:12px}.mini b{color:var(--tx);font-weight:600}
+.card{border:1px solid var(--line);border-radius:16px;background:var(--s1);min-width:0;margin-bottom:12px}
+.ch{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+.cb{padding:16px 18px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:130px}
+.bars span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;color:var(--mu);font-size:11px}
+.bars i{width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#8a4dff,#3d7bff);opacity:.55;min-height:2px}
+.bars span:last-child i{opacity:1;box-shadow:0 0 18px #8a4dff66}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--mu);font-size:13px}
+.chip[aria-pressed=true]{color:#fff;border-color:#6a5be0;background:#1b1f58}
+.tool{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.tool input{flex:1;min-width:180px;max-width:380px}
+.item{padding:16px 18px}
+.hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 16px;margin:8px 0;color:var(--mu);font-size:13px}.kv b{color:var(--tx);font-weight:500}
+.linkbox{margin-top:6px;padding:8px 10px;border-radius:10px;background:#0006;font-size:12px}
+.st{display:inline-flex;align-items:center;gap:7px;font-size:12px}.st:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.st.pending{color:var(--warn)}.st.approved{color:#7fb0ff}.st.delivered,.st.paid{color:var(--ok)}.st.rejected,.st.cancelled,.st.expired{color:var(--bad)}.st.awaiting_receipt{color:var(--mu)}
+.st.open{color:var(--warn)}.st.answered{color:var(--ok)}.st.closed{color:var(--mu)}
+.empty{padding:36px 10px;text-align:center;color:var(--mu)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{margin-bottom:12px}label{display:block;margin:0 0 5px;font-size:13px;color:var(--mu)}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.pl{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #1b2147;flex-wrap:wrap}.pl:last-child{border:0}
+.pl>div:first-child{flex:1;min-width:150px}.pl b{display:block;line-height:1.5}
+.sw{width:42px;height:24px;border-radius:99px;border:1px solid var(--line);background:#12183a;position:relative;padding:0;flex:none}
+.sw:after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:var(--mu);transition:transform .15s}
+.sw[aria-checked=true]{background:var(--grad);border-color:transparent}.sw[aria-checked=true]:after{background:#fff;transform:translateX(-18px)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#03040acc}
+.sheet{width:min(460px,100%);max-height:100%;overflow:auto;padding:20px;border:1px solid #3a3f8f;border-radius:18px;background:var(--s2);box-shadow:0 30px 80px #000a}
+.sheet h3{margin:0 0 12px;font-size:18px;font-weight:800}
+.sheet img{max-width:100%;display:block;margin:0 auto;border-radius:12px}
+.sheet .acts{margin-top:16px}
+.pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tall{min-height:130px}
+.tagx{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:99px;border:1px solid #3a3f8f;background:#1b1f58;color:#cfd6ff;font-size:11px}
+.thread{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.tmsg{max-width:85%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.8;white-space:pre-wrap}
+.tmsg.user{align-self:flex-start;background:#161b3e}
+.tmsg.admin{align-self:flex-end;background:#1b1f58}
+#toast{position:fixed;inset-inline-start:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;max-width:90vw;padding:11px 16px;border:1px solid #1f6a58;border-radius:12px;background:#0c2a2a;color:#b8f4df;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+#toast.on{opacity:1;transform:none}#toast.bad{border-color:#6b2b3a;background:#2a1020;color:#ffc2cc}
+.tw{overflow-x:auto}
+@media(max-width:980px){.two{grid-template-columns:1fr}.strip{grid-template-columns:1fr 1fr}.strip div:nth-child(3){border-inline-start:0}}
+@media(max-width:860px){.app{grid-template-columns:1fr}.side{flex-direction:row;align-items:center;gap:12px;padding:12px;border-left:0;border-bottom:1px solid var(--line);overflow-x:auto}.brand small{display:none}.brand{padding:0}nav{display:flex}nav button{white-space:nowrap;padding:9px 12px}.side .out{margin:0}h1.ttl{font-size:22px}.qrow{grid-template-columns:44px 1fr}.qrow .acts{grid-column:1/-1}}
+.card,.queue,.side,.lcard,.sheet{backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+.card,.queue{background:linear-gradient(180deg,rgba(22,17,52,.78),rgba(12,9,30,.78))!important;box-shadow:0 18px 50px -24px #000c,inset 0 1px 0 #ffffff10}
+.btn.pri,.go{box-shadow:0 8px 26px -10px #8b5cf6aa}
+.strip b{background:linear-gradient(90deg,#f5f3ff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:root{--bg:#04030c;--s1:#0f0b26;--s2:#150f35;--line:rgba(167,139,250,.20);--tx:#fff;--mu:#a9b3d6;--a1:#22d3ee;--a2:#8b5cf6;--a3:#e879f9;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--grad:linear-gradient(135deg,#7c3aed,#8b5cf6 52%,#6366f1);--glass:linear-gradient(165deg,rgba(32,24,82,.60),rgba(10,8,30,.60))}
+html{background:var(--bg)}
+body{background:transparent!important}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+body::before{background:
+ radial-gradient(ellipse 62% 36% at 80% 6%,rgba(139,92,246,.50),transparent 70%),
+ radial-gradient(ellipse 58% 30% at 14% 12%,rgba(34,211,238,.30),transparent 70%),
+ radial-gradient(ellipse 50% 24% at 52% 24%,rgba(45,212,191,.16),transparent 72%),
+ radial-gradient(ellipse 40% 22% at 30% 40%,rgba(232,121,249,.10),transparent 72%),
+ linear-gradient(180deg,#080522 0%,#04030c 58%,#02020a 100%);animation:aurora 26s ease-in-out infinite}
+body::after{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 420%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232a1a6e%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%230a0626%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23160d45%22/%3E%3Cstop offset=%221%22 stop-color=%22%2306041a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22c%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%230b0730%22/%3E%3Cstop offset=%221%22 stop-color=%22%2303020b%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22e%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%2322d3ee%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23a78bfa%22 stop-opacity=%22.7%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e879f9%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M0 250 120 190 240 240 380 140 520 235 640 180 780 250 920 150 1060 230 1200 165 1340 240 1480 185 1600 235V420H0Z%22 fill=%22url(%23a)%22/%3E%3Cpath d=%22M0 300 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250V420H0Z%22 fill=%22url(%23b)%22/%3E%3Cpath d=%22M0 255 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250%22 fill=%22none%22 stroke=%22url(%23e)%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M0 360 180 320 330 355 520 300 720 350 900 310 1100 355 1300 315 1460 350 1600 325V420H0Z%22 fill=%22url(%23c)%22/%3E%3C/svg%3E") bottom/100% 40vh no-repeat,url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22640%22 height=%22640%22%3E%3Ccircle cx=%22207.3%22 cy=%2296.5%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22234.0%22 cy=%2237.1%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2255.0%22 cy=%22267.6%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%2237.8%22 cy=%22361.9%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%2231.7%22 cy=%22141.5%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22268.2%22 cy=%22346.0%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%2266.0%22 cy=%22365.6%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22350.6%22 cy=%2240.2%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22435.5%22 cy=%22273.7%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22231.4%22 cy=%22159.0%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22367.6%22 cy=%22336.1%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22389.7%22 cy=%2246.8%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22484.6%22 cy=%2297.3%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22615.7%22 cy=%2249.7%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.55%22/%3E%3Ccircle cx=%22445.0%22 cy=%22380.4%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22537.6%22 cy=%22604.6%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22467.9%22 cy=%22198.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22458.6%22 cy=%22567.7%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22227.5%22 cy=%22391.0%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22491.7%22 cy=%2282.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22586.8%22 cy=%22317.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22351.6%22 cy=%22565.4%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22631.3%22 cy=%22436.9%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2253.1%22 cy=%2296.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22531.9%22 cy=%22116.7%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22268.1%22 cy=%22236.3%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22441.9%22 cy=%22329.9%22 r=%221.2%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22575.7%22 cy=%22499.2%22 r=%221.2%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22255.3%22 cy=%2266.3%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2243.1%22 cy=%22133.6%22 r=%220.6%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22384.5%22 cy=%2265.5%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22607.3%22 cy=%22392.8%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%2295.1%22 cy=%22161.4%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%2278.6%22 cy=%22543.3%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22199.6%22 cy=%2292.2%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22530.5%22 cy=%22103.3%22 r=%220.5%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%2293.8%22 cy=%22347.6%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22445.6%22 cy=%22167.1%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22494.0%22 cy=%22340.9%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22392.5%22 cy=%22504.6%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22473.5%22 cy=%22145.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22467.8%22 cy=%22633.3%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22123.9%22 cy=%22387.3%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22611.2%22 cy=%22233.4%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22300.9%22 cy=%22216.2%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22581.9%22 cy=%22220.2%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22500.7%22 cy=%22480.1%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22505.0%22 cy=%22212.8%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22475.7%22 cy=%2254.3%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2217.6%22 cy=%22378.1%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22420.7%22 cy=%22224.3%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%229.1%22 cy=%22621.4%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22631.4%22 cy=%22124.7%22 r=%220.6%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22136.2%22 cy=%22320.7%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.55%22/%3E%3Ccircle cx=%22348.4%22 cy=%22533.9%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22424.0%22 cy=%22521.6%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22340.4%22 cy=%22335.0%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22389.5%22 cy=%22496.7%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22303.0%22 cy=%22464.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22436.7%22 cy=%22339.7%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22159.0%22 cy=%22177.2%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22486.4%22 cy=%22584.0%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22443.3%22 cy=%22289.5%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22447.5%22 cy=%22561.0%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%2287.8%22 cy=%2277.8%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22429.5%22 cy=%22274.1%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22574.1%22 cy=%2298.8%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22565.0%22 cy=%22619.2%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22566.4%22 cy=%22104.2%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22636.2%22 cy=%22258.4%22 r=%220.9%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3C/svg%3E") 0 0/640px 640px repeat;-webkit-mask-image:none}
+@keyframes aurora{0%,100%{transform:translate3d(0,0,0) scale(1);opacity:.95}50%{transform:translate3d(1.5%,1%,0) scale(1.07);opacity:1}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+body{font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif}
+.lcard,.queue{background:linear-gradient(rgba(14,10,38,.88),rgba(7,5,22,.92)) padding-box,linear-gradient(140deg,rgba(139,92,246,.85),rgba(34,211,238,.35) 50%,rgba(232,121,249,.55)) border-box!important;box-shadow:0 30px 80px -30px #000,0 0 60px -30px rgba(139,92,246,.7)}
+.mascot{width:84px;height:84px;margin:-42px auto 10px}
+.mascot svg{filter:drop-shadow(0 8px 18px rgba(124,58,237,.55))}
+.pw input{padding-left:46px;padding-right:13px}
+.ver{margin:10px 0 0!important;font-size:11px;direction:ltr;opacity:.6}
+.side{background:linear-gradient(180deg,rgba(14,10,40,.78),rgba(6,4,20,.82));border-left:1px solid var(--line)}
+.mark{background:none;box-shadow:none;width:44px;height:44px}
+nav button{transition:background .2s,color .2s,border-color .2s}
+nav button:hover{background:rgba(139,92,246,.12)}
+nav button[aria-current=page]{background:linear-gradient(90deg,rgba(139,92,246,.30),rgba(34,211,238,.07));border-color:rgba(167,139,250,.35);box-shadow:inset -3px 0 0 #a78bfa}
+h1.ttl{background:linear-gradient(90deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card,.queue,.item{background:var(--glass)!important;border-color:var(--line);border-radius:18px;box-shadow:0 18px 44px -26px #000,inset 0 1px 0 rgba(255,255,255,.06)}
+.strip{border:0;gap:12px;margin:18px 0 14px}
+.strip>div{border:1px solid var(--line)!important;border-radius:16px;background:var(--glass);padding:16px 18px;position:relative;overflow:hidden}
+.strip>div::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,#8b5cf6,#22d3ee,transparent);opacity:.75}
+.strip b{font-size:23px}
+.btn{background:rgba(139,92,246,.10);border-color:var(--line);transition:border-color .2s,transform .15s,background .2s}
+.btn:hover{border-color:#a78bfa;background:rgba(139,92,246,.18)}.btn:active{transform:scale(.97)}
+.btn.pri,.go{background:var(--grad);border:0;box-shadow:0 10px 26px -12px rgba(124,58,237,.95),inset 0 1px 0 rgba(255,255,255,.22)}
+input,select,textarea{background:rgba(6,5,20,.72);border:1px solid var(--line);border-radius:12px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.24)}
+.bars{height:150px;padding-top:6px;background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(167,139,250,.09) 29px 30px)}
+.bars i{background:linear-gradient(180deg,#22d3ee,#8b5cf6 62%,#6d28d9);opacity:.5;transition:opacity .2s}
+.bars span:hover i{opacity:.9}
+.bars span:last-child i{opacity:1;box-shadow:0 0 16px rgba(139,92,246,.55)}
+.chip[aria-pressed=true],.btn.tog[aria-pressed=true]{background:linear-gradient(135deg,rgba(124,58,237,.55),rgba(99,102,241,.35));border-color:rgba(167,139,250,.6);color:#fff}
+.thumb{background:repeating-linear-gradient(135deg,rgba(139,92,246,.14) 0 6px,rgba(34,211,238,.06) 6px 12px)}
+.sheet{background:linear-gradient(165deg,rgba(24,17,62,.97),rgba(8,6,24,.98));border-color:rgba(167,139,250,.3)}
+.modal{background:rgba(2,1,10,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tmsg.user{background:rgba(139,92,246,.12)}.tmsg.admin{background:rgba(34,211,238,.10)}
+#view>*{animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:980px){.strip{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.side{background:rgba(8,6,24,.88);border-bottom:1px solid var(--line)}}
+.mark-text{display:inline-grid;place-items:center;border-radius:13px;background:#171044;color:#f4efff;font-weight:800;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><defs>
+<symbol id="i-dash" viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></symbol>
+<symbol id="i-orders" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+<symbol id="i-wd" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+<symbol id="i-plans" viewBox="0 0 24 24"><path d="M3 12 12 3h8v8l-9 9z"/><circle cx="16" cy="8" r="1.5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-5.7"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 8"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 6v12" stroke-dasharray="2 2"/></symbol>
+<symbol id="i-bcast" viewBox="0 0 24 24"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></symbol>
+</defs></svg>
+
+<section id="login">
+  <form class="lcard" id="lf" autocomplete="off">
+    <div class="mascot" id="rabbit" data-cover="0">
+      <svg aria-hidden="true" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="13" fill="#171044" stroke="#a78bfa" stroke-width="1.6"/><text x="24" y="29" text-anchor="middle" fill="#f4efff" font-family="system-ui,sans-serif" font-size="15" font-weight="800">AX</text></svg>
+    </div>
+    <h1>ورود به پنل مدیریت</h1>
+    <p>رمز مدیر را وارد کن.</p>
+    <div class="pw">
+      <input id="pw" type="password" autocomplete="current-password" aria-label="رمز مدیر" placeholder="رمز عبور">
+      <button type="button" class="eye" id="eye" aria-label="نمایش رمز"></button>
+    </div>
+    <button class="go" id="go" type="submit"><span id="gt">ورود</span><span class="door" aria-hidden="true"><span class="leaf"></span></span></button>
+    <p class="lerr" id="lerr" role="alert"></p>
+    <p class="ver muted small">AnderX vpn-bot v2.3.2</p>
+  </form>
+</section>
+
+<div class="app hidden" id="app">
+  <aside class="side">
+    <div class="brand">
+      <span class="mark mark-text" aria-hidden="true">AX</span>
+      <div><b>AnderX vpn-bot</b><small>پنل مدیریت · v2.3.2</small></div>
+    </div>
+    <nav id="nav" aria-label="بخش‌های پنل"></nav>
+    <button class="btn out" id="logout"></button>
+  </aside>
+  <main><h1 class="ttl" id="ttl"></h1><p class="sub" id="sub"></p><div id="view"></div></main>
+</div>
+
+<div class="modal hidden" id="modal"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="mt"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script nonce="__NONCE__">
+(()=>{"use strict";
+const KEY="anderx_site_token";
+let token=sessionStorage.getItem(KEY)||"",page="dash",badges={orders:0,topups:0,tickets:0},poll=0,lastFocus=null;
+const $=(s,r)=>(r||document).querySelector(s);
+const fa=n=>Number(n||0).toLocaleString("fa-IR"),T=n=>fa(n)+" تومان";
+const fdate=s=>{if(!s)return"—";const d=new Date(String(s).replace(" ","T")+"Z");return isNaN(d)?String(s):d.toLocaleString("fa-IR",{timeZone:"Asia/Tehran",dateStyle:"medium",timeStyle:"short"})};
+const NS="http://www.w3.org/2000/svg";
+function h(tag,attrs,...kids){const e=document.createElement(tag);if(attrs)for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="value")e.value=v;else e.setAttribute(k,v===true?"":v)}for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+function ic(n){const s=document.createElementNS(NS,"svg");s.setAttribute("class","i");const u=document.createElementNS(NS,"use");u.setAttribute("href","#i-"+n);s.append(u);return s}
+const btn=(cls,icon,text,fn)=>h("button",{class:"btn "+cls,type:"button",onclick:fn},icon?ic(icon):null,text);
+let tt=0;function toast(m,bad){const t=$("#toast");t.textContent=m;t.className="on"+(bad?" bad":"");clearTimeout(tt);tt=setTimeout(()=>{t.className=""},3000)}
+async function api(path,body){
+  const opt={headers:{Authorization:"Bearer "+token},cache:"no-store"};
+  if(body!==undefined){opt.method="POST";opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+  const r=await fetch("/admin/api/"+path,opt);
+  if(r.status===401){logout();throw new Error("نشست منقضی شد؛ دوباره وارد شو.")}
+  if(path.startsWith("receipt")){if(!r.ok)throw new Error("رسید در دسترس نیست.");return r.blob()}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||j.ok===false)throw new Error(j.error||"خطا ("+r.status+")");return j}
+const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
+/* modal */
+function openModal(title,body,actions,onClose){
+  lastFocus=document.activeElement;
+  const sheet=$("#sheet");
+  const close=()=>{$("#modal").classList.add("hidden");sheet.replaceChildren();if(onClose)onClose();if(lastFocus&&lastFocus.focus)lastFocus.focus()};
+  const bar=h("div",{class:"acts"},(actions||[]).map(a=>h("button",{class:"btn "+(a.cls||""),type:"button",onclick:async ev=>{const b=ev.currentTarget;if(a.close)return close();b.disabled=true;try{const keep=await a.run();if(keep!==false)close()}catch(e){toast(e.message,true)}b.disabled=false}},a.text)));
+  sheet.replaceChildren(h("h3",{id:"mt"},title),body,bar);
+  $("#modal").classList.remove("hidden");
+  const f=sheet.querySelector("input,textarea,select,button");if(f)f.focus();
+  return close}
+const confirmBox=(text,okText,danger)=>new Promise(res=>{let v=false;openModal("تأیید",h("p",null,text),[{text:okText||"بله",cls:danger?"bad":"pri",run:async()=>{v=true}},{text:"انصراف",close:true}],()=>res(v))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#modal").classList.contains("hidden"))$("#modal").dispatchEvent(new Event("dismiss"))});
+$("#modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")$("#modal").dispatchEvent(new Event("dismiss"))});
+$("#modal").addEventListener("dismiss",()=>{const c=$("#sheet").querySelector(".acts .btn:last-child");if(c)c.click()});
+/* auth */
+const rabbit=$("#rabbit"),pw=$("#pw"),eye=$("#eye");
+const setEye=()=>{eye.replaceChildren(ic(pw.type==="password"?"eye":"eyeoff"));eye.setAttribute("aria-label",pw.type==="password"?"نمایش رمز":"پنهان کردن رمز")};setEye();
+eye.addEventListener("click",()=>{pw.type=pw.type==="password"?"text":"password";setEye()});
+pw.addEventListener("focus",()=>{rabbit.dataset.cover="1"});pw.addEventListener("blur",()=>{if(!$("#go").disabled)rabbit.dataset.cover="0"});
+$("#lf").addEventListener("submit",async e=>{
+  e.preventDefault();const go=$("#go"),err=$("#lerr");err.textContent="";
+  if(!pw.value){err.textContent="رمز را وارد کن.";pw.focus();return}
+  go.disabled=true;go.classList.add("busy");$("#gt").textContent="در حال بررسی…";rabbit.dataset.cover="1";
+  try{
+    const r=await fetch("/admin/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw.value})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.token)throw new Error(j.error||"ورود ناموفق بود.");
+    token=j.token;sessionStorage.setItem(KEY,token);pw.value="";showApp();
+  }catch(ex){err.textContent=ex.message}
+  go.disabled=false;go.classList.remove("busy");$("#gt").textContent="ورود";rabbit.dataset.cover="0"});
+function logout(){token="";sessionStorage.removeItem(KEY);clearInterval(poll);$("#app").classList.add("hidden");$("#login").classList.remove("hidden");pw.value=""}
+$("#logout").append(ic("out"),"خروج");$("#logout").addEventListener("click",logout);
+/* nav */
+const PAGES=[["dash","داشبورد","dash","رسیدهای منتظر تأیید و وضعیت فروش"],["orders","سفارش‌ها","orders","هر سفارش یک کد پیگیری ۸ رقمی دارد"],["topups","شارژ کیف پول","wd","رسیدهای شارژ کیف پول؛ بعد از تأیید به موجودی کاربر اضافه می‌شود"],["plans","بسته‌ها","plans","دسته‌بندی‌ها، قیمت‌ها و برچسب پرفروش/محبوب"],["stock","انبار لینک","plans","لینک‌های آماده‌ی فروش و لینک‌های تست رایگان؛ بعد از تأیید پرداخت خودکار تحویل داده می‌شوند"],["panels","پنل‌ها","server","اتصال به پنل ساخت کانفیگ؛ فعلاً PasarGuard (سنایی و ربکا به‌زودی)"],["disc","کد تخفیف","plans","ساخت و مدیریت کدهای تخفیف"],["tickets","تیکت‌ها","ticket","تیکت‌های پشتیبانی کاربران؛ پاسخ بده یا ببند"],["broadcast","پیام همگانی","bcast","یک پیام متنی برای همه‌ی کاربران ربات بفرست"],["users","کاربران","users","جست‌وجو با آیدی عددی، نام یا نام کاربری"],["set","تنظیمات","set","پورسانت، سفارش، تست رایگان و متن‌ها"]];
+function buildNav(){
+  $("#nav").replaceChildren(...PAGES.map(([id,l,i])=>{const n=id==="orders"?badges.orders:id==="topups"?badges.topups:id==="tickets"?badges.tickets:0;
+    const b=h("button",{type:"button",onclick:()=>go(id)},ic(i),l,n?h("span",{class:"cnt"},fa(n)):null);if(id===page)b.setAttribute("aria-current","page");return b}))}
+function go(id){if(!PAGES.some(p=>p[0]===id))id="dash";page=id;location.hash=id;buildNav();render()}
+async function loadBadges(){try{const s=await api("badges");badges={orders:s.orders,topups:s.topups,tickets:s.tickets};buildNav()}catch(e){}}
+function showApp(){$("#login").classList.add("hidden");$("#app").classList.remove("hidden");page=location.hash.slice(1)||"dash";buildNav();go(page);loadBadges();clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)loadBadges()},60000)}
+async function render(){
+  const p=PAGES.find(x=>x[0]===page);$("#ttl").textContent=p[1];$("#sub").textContent=p[3];
+  const v=$("#view");v.replaceChildren(h("div",{class:"empty"},"در حال دریافت…"));
+  try{v.replaceChildren(await({dash:vDash,orders:vOrders,topups:vTopups,plans:vPlans,stock:vStock,panels:vPanels,disc:vDisc,tickets:vTickets,broadcast:vBroadcast,users:vUsers,set:vSet}[page])())}catch(e){if(token)v.replaceChildren(h("div",{class:"empty"},e.message))}}
+const reload=()=>{render();loadBadges()};
+/* orders: shared actions */
+function orderActions(o){
+  const call=(action,extra)=>api("order",Object.assign({id:o.id,action},extra||{}));
+  const a=[];
+  if(o.has_receipt)a.push(btn("","img","دیدن رسید",()=>showReceipt(o)));
+  if(o.status==="pending"){
+    a.push(btn("ok","check","تأیید",safe(async()=>{await call("approve");toast("تأیید شد (اگر انبار لینک داشت، خودکار تحویل داده شد).");reload()})));
+    a.push(btn("bad","x","رد",safe(async()=>{if(await confirmBox("سفارش "+o.id+" رد شود؟","رد کردن",true)){await call("reject");toast("رد شد.");reload()}})))}
+  if(o.status==="pending"||o.status==="approved")a.push(btn("pri","link",o.status==="pending"?"تأیید و ارسال لینک دستی":"ارسال لینک دستی",()=>deliver(o)));
+  if(o.status==="approved")a.push(btn("","","📦 از مخزن بده",safe(async()=>{await call("stock");toast("از مخزن تحویل داده شد.");reload()})));
+  if(["awaiting_receipt","pending","approved"].includes(o.status))a.push(btn("bad","","لغو",safe(async()=>{if(await confirmBox("سفارش "+o.id+" لغو شود؟ به کاربر اطلاع داده می‌شود"+(o.wallet_paid?" و پول کیف پولش برمی‌گردد.":"."),"لغو سفارش",true)){await call("cancel");toast("لغو شد.");reload()}})));
+  return a}
+async function showReceipt(o){
+  const body=h("div",{class:"empty"},"در حال دریافت رسید…");let url="";
+  openModal("رسید سفارش "+o.id,body,[{text:"بستن",close:true}],()=>{if(url)URL.revokeObjectURL(url)});
+  try{const blob=await api("receipt?id="+encodeURIComponent(o.id));url=URL.createObjectURL(blob);body.replaceWith(h("img",{src:url,alt:"رسید پرداخت"}))}catch(e){body.textContent=e.message}}
+function deliver(o){
+  const ta=h("textarea",{class:"mono",placeholder:"vless://… یا https://…","aria-label":"لینک سرویس"});
+  openModal("ارسال لینک سرویس "+o.id,h("div",null,h("p",{class:"muted small"},"لینک برای کاربر در ربات ارسال می‌شود و در «سرویس‌های من» هم دیده می‌شود."),h("div",{class:"field"},ta)),[
+    {text:"ارسال",cls:"pri",run:async()=>{await api("order",{id:o.id,action:"deliver",link:ta.value.trim()});toast("لینک ارسال شد.");reload()}},{text:"انصراف",close:true}])}
+const stt=o=>h("span",{class:"st "+o.status},o.status_text);
+function qrow(o){return h("div",{class:"qrow"},h("div",{class:"thumb"},ic("img")),h("div",null,h("b",null,(o.full_name||"نامشخص")+"، "+(o.plan_name||"")),h("div",{class:"meta"},h("span",{class:"mono"},o.id),h("span",null,o.price),h("span",null,fdate(o.created_at)))),h("div",{class:"acts"},orderActions(o)))}
+/* dashboard */
+async function vDash(){
+  const [{stats:s,chart},q]=await Promise.all([api("stats"),api("orders?status=pending")]);
+  const it=q.items,mx=Math.max(1,...chart.map(c=>c.n));
+  const queue=h("section",{class:"queue","aria-label":"صف رسیدها"},
+    h("div",{class:"qh"},h("div",null,h("h2",null,it.length?fa(it.length)+" رسید منتظر توست":"همه‌ی رسیدها بررسی شده‌اند"),h("p",null,"مبلغ را با عکس رسید تطبیق بده و تأیید یا رد کن.")),btn("","","همه‌ی سفارش‌ها",()=>go("orders"))),
+    ...(it.length?it.slice(0,6).map(qrow):[h("p",{class:"muted"},"رسید جدید که برسد، همین‌جا نمایش داده می‌شود.")]));
+  const cell=(l,v,m)=>h("div",null,h("small",null,l),h("b",null,fa(v),m?h("span",null," تومان"):null));
+  const bars=h("div",{class:"bars",role:"img","aria-label":"نمودار تعداد تحویل روزانه در ۱۴ روز اخیر"},chart.map(c=>{const i=h("i");i.style.height=Math.max(2,Math.round(c.n/mx*100))+"%";i.title=fa(c.n)+" سفارش، "+T(c.sum);return h("span",null,fa(c.n),i,c.label)}));
+  return h("div",null,queue,
+    h("div",{class:"strip"},cell("فروش ۳۰ روز اخیر",s.revenue_30d,1),cell("تحویل‌شده",s.delivered),cell("کل سفارش‌ها",s.orders),cell("کاربران ربات",s.users)),
+    h("div",{class:"mini"},h("span",null,"منتظر لینک: ",h("b",null,fa(s.approved))),h("span",null,"کل فروش: ",h("b",null,T(s.revenue_total))),h("span",null,"کل پورسانت: ",h("b",null,T(s.earned)))),
+    h("div",{class:"card"},h("div",{class:"ch"},"تحویل‌های ۱۴ روز اخیر"),h("div",{class:"cb"},bars)))}
+/* orders */
+const OF=[["pending","منتظر بررسی"],["approved","منتظر لینک"],["delivered","تحویل‌شده"],["awaiting_receipt","منتظر رسید"],["closed","رد/لغو/منقضی"],["all","همه"]];
+let ofil="pending",oq="";
+async function vOrders(){
+  const list=h("div"),box=h("div");
+  const load=async()=>{list.replaceChildren(h("div",{class:"empty"},"در حال دریافت…"));
+    try{const j=await api("orders?status="+ofil+"&q="+encodeURIComponent(oq));list.replaceChildren(...(j.items.length?j.items.map(orderCard):[h("div",{class:"empty"},"موردی پیدا نشد. فیلتر یا عبارت جست‌وجو را عوض کن.")]))}catch(e){list.replaceChildren(h("div",{class:"empty"},e.message))}};
+  const chips=h("div",{class:"chips"},OF.map(([id,l])=>h("button",{class:"chip",type:"button","aria-pressed":String(id===ofil),onclick:ev=>{ofil=id;chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed","false"));ev.currentTarget.setAttribute("aria-pressed","true");load()}},l)));
+  const q=h("input",{type:"search",placeholder:"کد پیگیری، آیدی عددی، نام کاربری یا نام","aria-label":"جست‌وجوی سفارش",value:oq});
+  const go1=()=>{oq=q.value.trim();load()};q.addEventListener("keydown",e=>{if(e.key==="Enter")go1()});
+  box.append(chips,h("div",{class:"tool"},q,btn("","","جست‌وجو",go1)),list);load();return box}
+function orderCard(o){return h("div",{class:"card item"},
+  h("div",{class:"hd"},h("div",null,h("b",null,o.plan_name||"—")," ",h("span",{class:"muted small mono"},"#"+o.id),o.wallet_paid?h("span",{class:"tagx"},"کیف پول"):null,o.coupon?h("span",{class:"tagx"},"🏷 "+o.coupon):null),stt(o)),
+  h("div",{class:"kv"},h("div",null,"مبلغ: ",h("b",null,o.price||"—")),h("div",null,"کاربر: ",h("b",null,o.full_name||"نامشخص"),o.username?" (@"+o.username+")":""),h("div",null,"آیدی تلگرام: ",h("b",{class:"mono"},String(o.user_id))),h("div",null,"مشخصات: ",h("b",null,o.plan_details||"—")),h("div",null,"ثبت: ",h("b",null,fdate(o.created_at))),o.delivered_at?h("div",null,"تحویل: ",h("b",null,fdate(o.delivered_at))):null),
+  o.link?h("div",{class:"linkbox mono"},o.link):null,h("div",{class:"acts"},orderActions(o)))}
+/* wallet top-ups */
+let tf="pending";
+async function vTopups(){
+  const list=h("div"),box=h("div");
+  const load=async()=>{try{const j=await api("topups?status="+tf);list.replaceChildren(...(j.items.length?j.items.map(tuCard):[h("div",{class:"empty"},"موردی نیست.")]))}catch(e){list.replaceChildren(h("div",{class:"empty"},e.message))}};
+  const chips=h("div",{class:"chips"},[["pending","در انتظار"],["all","همه"]].map(([id,l])=>h("button",{class:"chip",type:"button","aria-pressed":String(id===tf),onclick:ev=>{tf=id;chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed","false"));ev.currentTarget.setAttribute("aria-pressed","true");load()}},l)));
+  box.append(chips,list);load();return box}
+function tuCard(t){
+  const a=[],call=safe(async act=>{await api("topup",{id:t.id,action:act});toast("ثبت شد.");reload()});
+  if(t.has_receipt)a.push(btn("","img","دیدن رسید",()=>showReceipt({id:"t"+t.id})));
+  if(t.status==="pending"){a.push(btn("ok","check","تأیید و شارژ",async()=>{if(await confirmBox("رسید با مبلغ "+T(t.amount)+" مطابقت دارد و کیف پول کاربر شارژ شود؟","تأیید و شارژ"))call("approve")}),btn("bad","x","رد",async()=>{if(await confirmBox("این رسید رد شود؟","رد",true))call("reject")}))}
+  const label={pending:"در انتظار",approved:"شارژ شد",rejected:"رد شد",cancelled:"لغو شد",expired:"منقضی شد"}[t.status]||t.status;
+  const cls={approved:"delivered",pending:"pending"}[t.status]||t.status;
+  return h("div",{class:"card item"},h("div",{class:"hd"},h("b",null,T(t.amount)),h("span",{class:"st "+cls},label)),
+    h("div",{class:"kv"},h("div",null,"کاربر: ",h("b",null,t.full_name||"نامشخص"),t.username?" (@"+t.username+")":""),h("div",null,"آیدی تلگرام: ",h("b",{class:"mono"},String(t.user_id))),h("div",null,"ثبت: ",h("b",null,fdate(t.created_at))),t.decided_at?h("div",null,"بررسی: ",h("b",null,fdate(t.decided_at))):null),h("div",{class:"acts"},a))}
+/* support tickets */
+let tkf="open",tkq="";
+async function vTickets(){
+  const list=h("div"),box=h("div");
+  const load=async()=>{list.replaceChildren(h("div",{class:"empty"},"در حال دریافت…"));
+    try{const j=await api("tickets?status="+tkf+"&q="+encodeURIComponent(tkq));list.replaceChildren(...(j.items.length?j.items.map(ticketCard):[h("div",{class:"empty"},"موردی پیدا نشد.")]))}catch(e){list.replaceChildren(h("div",{class:"empty"},e.message))}};
+  const chips=h("div",{class:"chips"},[["open","باز / پاسخ‌داده‌شده"],["closed","بسته‌شده"],["all","همه"]].map(([id,l])=>h("button",{class:"chip",type:"button","aria-pressed":String(id===tkf),onclick:ev=>{tkf=id;chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed","false"));ev.currentTarget.setAttribute("aria-pressed","true");load()}},l)));
+  const q=h("input",{type:"search",placeholder:"کد تیکت، آیدی عددی، نام کاربری یا نام","aria-label":"جست‌وجوی تیکت",value:tkq});
+  const go1=()=>{tkq=q.value.trim();load()};q.addEventListener("keydown",e=>{if(e.key==="Enter")go1()});
+  box.append(chips,h("div",{class:"tool"},q,btn("","","جست‌وجو",go1)),list);load();return box}
+function ticketCard(t){
+  const open=h("div",{class:"card item"},
+    h("div",{class:"hd"},h("div",null,h("b",null,t.subject)," ",h("span",{class:"muted small mono"},"#"+t.id)),h("span",{class:"st "+t.status},t.status_text)),
+    h("div",{class:"kv"},h("div",null,"کاربر: ",h("b",null,t.full_name||"نامشخص"),t.username?" (@"+t.username+")":""),h("div",null,"آیدی تلگرام: ",h("b",{class:"mono"},String(t.user_id))),h("div",null,"آخرین بروزرسانی: ",h("b",null,fdate(t.updated_at)))),
+    h("div",{class:"acts"},btn("pri","","مشاهده و پاسخ",()=>openTicket(t.id)),t.status!=="closed"?btn("bad","x","بستن",safe(async()=>{if(await confirmBox("تیکت #"+t.id+" بسته شود؟","بستن",true)){await api("ticket",{id:t.id,action:"close"});toast("بسته شد.");reload()}})):null));
+  return open}
+async function openTicket(id){
+  const body=h("div",{class:"empty"},"در حال دریافت…");
+  const close=openModal("تیکت #"+id,body,[{text:"بستن پنجره",close:true}]);
+  try{
+    const t=await api("ticket?id="+encodeURIComponent(id));
+    const thread=h("div",{class:"thread"},(t.messages||[]).map(m=>h("div",{class:"tmsg "+(m.sender==="admin"?"admin":"user")},m.text)));
+    const ta=h("textarea",{placeholder:"پاسخت…","aria-label":"پاسخ"});
+    const wrap=h("div",null,
+      h("p",{class:"muted small"},"کاربر: "+(t.full_name||"نامشخص")+(t.username?" (@"+t.username+")":"")+" · وضعیت: "+t.status_text),
+      thread,
+      t.status!=="closed"?h("div",{class:"field"},h("label",null,"پاسخ"),ta):h("p",{class:"muted small"},"این تیکت بسته شده است."));
+    body.replaceWith(wrap);
+    const sheet=$("#sheet");
+    const acts=sheet.querySelector(".acts");
+    if(acts&&t.status!=="closed"){
+      const send=btn("pri","","ارسال پاسخ",safe(async()=>{const text=ta.value.trim();if(!text)return;await api("ticket",{id,action:"reply",text});toast("پاسخ ارسال شد.");close();reload()}));
+      const closeT=btn("bad","x","بستن تیکت",safe(async()=>{if(await confirmBox("تیکت #"+id+" بسته شود؟","بستن",true)){await api("ticket",{id,action:"close"});toast("بسته شد.");close();reload()}}));
+      acts.prepend(send,closeT)}
+  }catch(e){body.replaceWith(h("div",{class:"empty"},e.message))}}
+/* broadcast */
+async function vBroadcast(){
+  const ta=h("textarea",{class:"tall",placeholder:"متن پیام… (تگ‌های ساده‌ی HTML مثل <b> <i> هم پشتیبانی می‌شود)","aria-label":"متن پیام همگانی"});
+  const result=h("p",{class:"muted small"});
+  const sendBtn=btn("pri","plus","ارسال به همه",safe(async()=>{
+    const text=ta.value.trim();
+    if(!text){toast("متن را وارد کن.",true);return}
+    if(!(await confirmBox("این پیام برای همه‌ی کاربران ربات ارسال شود؟ این کار قابل بازگشت نیست.","ارسال به همه",true)))return;
+    sendBtn.disabled=true;result.textContent="در حال ارسال… این ممکن است کمی طول بکشد.";
+    try{
+      const r=await api("broadcast",{text});
+      result.textContent=r.pending?("ارسال شروع شد: "+fa(r.sent)+" موفق تا الان. بقیه خودکار ادامه پیدا می‌کند و نتیجه‌ی نهایی در ربات برای ادمین اصلی می‌آید."):("ارسال شد: "+fa(r.sent)+" موفق از "+fa(r.total)+(r.failed?"، "+fa(r.failed)+" ناموفق (مثلاً بلاک کرده بودند)":""));
+      toast(r.pending?"ارسال شروع شد.":"پیام همگانی ارسال شد.");
+      ta.value="";
+    }catch(e){toast(e.message,true);result.textContent=""}
+    sendBtn.disabled=false}));
+  return h("div",null,h("div",{class:"card item"},h("b",null,"پیام همگانی"),
+    h("p",{class:"muted small"},"این پیام متنی برای همه‌ی کاربرانی که تا الان ربات را استارت کرده‌اند ارسال می‌شود؛ اگر تعداد کاربران زیاد باشد، به‌صورت دسته‌ای و خودکار ادامه پیدا می‌کند. برای فرستادن استیکر، عکس، ویدیو یا فایل، همان پیام را مستقیم داخل ربات برای خودت (ادمین) بفرست؛ از «⚙️ پنل مدیریت ← 📢 پیام همگانی» یا دستور /broadcast در ربات."),
+    h("div",{class:"field"},h("label",null,"متن پیام"),ta),sendBtn,result))}
+/* plans + categories */
+const catTitle=c=>c.name+(c.descr?" · "+c.descr:"");
+async function vPlans(){
+  const {items,categories:cats}=await api("plans");
+  const catSel=h("select",{"aria-label":"دسته"},cats.map(c=>h("option",{value:c.key},catTitle(c))));
+  const pf=await planFields(null);
+  const add=btn("pri","plus","افزودن بسته",safe(async()=>{await api("plan",Object.assign({action:"add",category:catSel.value},pf.val()));toast("بسته اضافه شد.");render()}));
+  const count=c=>items.filter(p=>p.category===c.key).length;
+  const catBox=h("div",{class:"card"},h("div",{class:"ch"},"دسته‌بندی‌ها (تب‌های فروشگاه)"),h("div",{class:"cb"},
+    cats.length?cats.map((c,i)=>catRow(c,i,cats.length,count(c))):h("div",{class:"empty"},"هنوز دسته‌ای نیست. اولین دسته را بساز."),
+    h("div",{class:"acts"},btn("pri","plus","افزودن دسته",()=>editCat(null)))));
+  const sections=cats.map(c=>{const rows=items.filter(p=>p.category===c.key).sort((a,b)=>(a.unlimited-b.unlimited)||(a.gb-b.gb)||(a.days-b.days));
+    return h("div",{class:"card"},h("div",{class:"ch"},catTitle(c),c.active?"":" (مخفی)"),h("div",{class:"cb"},rows.length?rows.map(planRow):h("div",{class:"empty"},"بسته‌ای در این دسته نیست.")))});
+  const hint=h("p",{class:"muted small"},"🔥 پرفروش‌ترین و ⭐ محبوب‌ترین را خودت انتخاب می‌کنی؛ در هر دسته از هر کدام یکی فعال است و در مینی‌اپ روی کارت بسته دیده می‌شود. برای بسته‌ی نامحدود، سوییچ «ترافیک نامحدود» را روشن کن. مدت اعتبار را خالی بگذاری، بسته بدون محدودیت زمانی است.");
+  return h("div",null,catBox,
+    h("div",{class:"card item"},h("b",null,"افزودن بسته"),h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"دسته"),catSel),pf.nodes),add),
+    hint,...sections)}
+function catRow(c,i,n,cnt){
+  const mv=(dir,label,dis)=>h("button",{class:"btn sm",type:"button","aria-label":label,disabled:dis,onclick:safe(async()=>{await api("category",{action:"move",id:c.id,dir});render()})},dir==="up"?"▲":"▼");
+  const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!c.active),"aria-label":"نمایش دسته "+c.name,onclick:safe(async()=>{await api("category",{action:"toggle",id:c.id});render()})});
+  return h("div",{class:"pl"},h("div",null,h("b",null,catTitle(c)),h("span",{class:"muted small"},fa(cnt)+" بسته، کلید: ",h("span",{class:"mono"},c.key),c.active?"":"، مخفی")),
+    mv("up","بالا بردن",i===0),mv("down","پایین بردن",i===n-1),
+    btn("","edit","ویرایش",()=>editCat(c)),
+    btn("bad","x","حذف",safe(async()=>{if(await confirmBox("دسته‌ی «"+c.name+"» حذف شود؟ (فقط دسته‌ی بدون بسته حذف می‌شود)","حذف",true)){await api("category",{action:"delete",id:c.id});toast("حذف شد.");render()}})),sw)}
+function editCat(c){
+  const name=h("input",{value:c?c.name:"",maxlength:"30",placeholder:"مثلاً Standard","aria-label":"نام دسته"});
+  const descr=h("input",{value:c?c.descr:"",maxlength:"40",placeholder:"مثلاً آیپی اشتراکی","aria-label":"توضیح کوتاه"});
+  const note=h("input",{value:c?c.note:"",maxlength:"120",placeholder:"جمله‌ای که زیر تب‌ها نمایش داده می‌شود","aria-label":"متن زیر تب"});
+  const key=h("input",{class:"mono",placeholder:"اختیاری، مثلاً standard","aria-label":"کلید لاتین",maxlength:"20"});
+  const fields=[h("div",{class:"field"},h("label",null,"نام دسته (روی تب و کارت‌ها)"),name),h("div",{class:"field"},h("label",null,"توضیح کوتاه (کنار نام نمایش داده می‌شود)"),descr),h("div",{class:"field"},h("label",null,"متن زیر تب‌ها (اختیاری)"),note)];
+  if(!c)fields.push(h("div",{class:"field"},h("label",null,"کلید لاتین برای دستورهای ربات (اختیاری؛ بعداً قابل تغییر نیست)"),key));
+  openModal(c?"ویرایش دسته":"افزودن دسته",h("div",null,fields),[
+    {text:"ذخیره",cls:"pri",run:async()=>{await api("category",c?{action:"edit",id:c.id,name:name.value,descr:descr.value,note:note.value}:{action:"add",name:name.value,descr:descr.value,note:note.value,key:key.value});toast("ذخیره شد.");render()}},{text:"انصراف",close:true}])}
+function planRow(p){
+  const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!p.active),"aria-label":"نمایش بسته "+planName(p),onclick:safe(async()=>{await api("plan",{action:"toggle",id:p.id});render()})});
+  const tg=(field,flag,label)=>h("button",{class:"btn tog sm",type:"button","aria-pressed":String(!!flag),onclick:safe(async()=>{await api("plan",{action:"badge",id:p.id,field,value:flag?0:1});toast(flag?"برچسب برداشته شد.":"برچسب ثبت شد.");render()})},label);
+  return h("div",{class:"pl"},h("div",null,h("b",null,planName(p)),h("span",{class:"muted small"},(p.delivery==="panel"?"🔌 پنل · ":p.delivery==="both"?"🔀 پنل+انبار · ":"📦 انبار · ")+T(p.price)+(p.unlimited?(p.days?"، "+T(Math.round(p.price/p.days))+" برای هر روز":""):"، "+T(Math.round(p.price/p.gb))+" برای هر گیگ"))),
+    tg("best",p.is_best,"🔥 پرفروش"),tg("popular",p.is_popular,"⭐ محبوب"),
+    btn("","edit","ویرایش",()=>editPlan(p)),btn("bad","x","حذف",safe(async()=>{if(await confirmBox("بسته #"+p.id+" حذف شود؟ سفارش‌های قبلی تغییری نمی‌کنند.","حذف",true)){await api("plan",{action:"delete",id:p.id});toast("حذف شد.");render()}})),sw)}
+const planName=p=>(p.unlimited?"نامحدود":fa(p.gb)+" گیگ")+(p.days?" · "+fa(p.days)+" روزه":" · بدون محدودیت زمانی");
+async function planFields(p){
+  const gb=h("input",{inputmode:"numeric",placeholder:"مثلاً 50","aria-label":"حجم",value:p&&!p.unlimited?String(p.gb):""});
+  const days=h("input",{inputmode:"numeric",placeholder:"خالی = بدون محدودیت زمانی","aria-label":"مدت اعتبار به روز",value:p&&p.days?String(p.days):""});
+  const price=h("input",{inputmode:"numeric",placeholder:"مثلاً 150000","aria-label":"قیمت",value:p?String(p.price):""});
+  const unl=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!(p&&p.unlimited)),"aria-label":"ترافیک نامحدود"});
+  const sync=()=>{const on=unl.getAttribute("aria-checked")==="true";gb.disabled=on;if(on)gb.value=""};
+  unl.addEventListener("click",()=>{unl.setAttribute("aria-checked",String(unl.getAttribute("aria-checked")!=="true"));sync()});sync();
+  const presets=h("div",{class:"pre"},[[7,"۷ روز"],[30,"۳۰ روز"],[60,"۶۰ روز"],[90,"۹۰ روز"],[0,"بدون زمان"]].map(([d,l])=>btn("sm","",l,()=>{days.value=d?String(d):""})));
+  const pgArr=s=>{try{const a=JSON.parse(s||"[]");return Array.isArray(a)?a.map(Number).filter(Number.isInteger):[]}catch(e){return[]}};
+  let chosen=new Set(p&&(p.delivery==="panel"||p.delivery==="both")?pgArr(p.panel_groups):[]);
+  let gboxes=[];
+  let panels=[];
+  try{panels=((await api("panels")).items||[]).filter(x=>x.active)}catch(e){}
+  const dlv=h("select",{"aria-label":"منبع تحویل"},h("option",{value:"stock"},"📦 فقط از انبار لینک"),h("option",{value:"panel"},"🔌 فقط ساخت کاربر در پنل"),h("option",{value:"both"},"🔀 هر دو: اول پنل، اگر نشد از مخزن با تأیید ادمین"));
+  dlv.value=p&&(p.delivery==="panel"||p.delivery==="both")?p.delivery:"stock";
+  const hasPanel=()=>dlv.value!=="stock";
+  const psel=h("select",{"aria-label":"پنل"},h("option",{value:""},panels.length?"— پنل را انتخاب کن —":"هنوز پنلی متصل نشده (از بخش پنل‌ها اضافه کن)"),panels.map(x=>h("option",{value:String(x.id)},x.name+" · "+x.base_url)));
+  if(p&&p.panel_id)psel.value=String(p.panel_id);
+  const glist=h("div",{class:"cb"});
+  const loadGroups=async()=>{
+    gboxes=[];
+    if(!psel.value){glist.replaceChildren(h("p",{class:"muted small"},"اول پنل را انتخاب کن."));return}
+    glist.replaceChildren(h("p",{class:"muted small"},"در حال خواندن گروه‌های پنل…"));
+    try{
+      const j=await api("panels",{action:"test",id:Number(psel.value)});
+      const groups=j.groups||[];
+      if(!groups.length){glist.replaceChildren(h("p",{class:"muted small"},j.hint||"گروهی در این پنل پیدا نشد."));return}
+      gboxes=groups.map(g=>{const cb=h("input",{type:"checkbox","aria-label":g.name});cb.value=String(g.id);cb.checked=chosen.has(Number(g.id));return{cb,g}});
+      glist.replaceChildren(...gboxes.map(({cb,g})=>h("label",{class:"row"},h("span",null,g.name+(g.disabled?" (غیرفعال)":""),h("span",{class:"muted small mono"},"  ·  ID "+g.id+(g.inbounds?" · "+fa(g.inbounds)+" اینباند":""))),cb)));
+    }catch(e){glist.replaceChildren(h("p",{class:"muted small"},"خطا: "+e.message))}
+  };
+  const panelBox=h("div",{class:"field"+(hasPanel()?"":" hidden")},h("label",null,"پنل متصل"),psel,h("label",null,"گروه‌های این پنل (تیک بزن؛ کاربر ساخته‌شده فقط به این گروه‌ها وصل می‌شود)"),glist);
+  dlv.addEventListener("change",()=>{panelBox.classList.toggle("hidden",!hasPanel());if(hasPanel())loadGroups()});
+  psel.addEventListener("change",()=>{chosen=new Set();loadGroups()});
+  if(hasPanel())loadGroups();
+  const nodes=[
+    h("div",{class:"field"},h("label",null,"ترافیک نامحدود"),unl),
+    h("div",{class:"field"},h("label",null,"حجم (گیگ)"),gb),
+    h("div",{class:"field"},h("label",null,"مدت اعتبار (روز)"),days,presets),
+    h("div",{class:"field"},h("label",null,"قیمت (تومان)"),price),
+    h("div",{class:"field"},h("label",null,"منبع تحویل"),dlv,h("p",{class:"muted small"},"در حالت «هر دو»، اگر ساخت کاربر در پنل شکست بخورد، به تو خبر داده می‌شود و خودت تصمیم می‌گیری از مخزن بدهی یا لینک دستی.")),
+    panelBox];
+  const val=()=>{const isP=hasPanel();return{gb:gb.value,days:days.value,price:price.value,unlimited:unl.getAttribute("aria-checked")==="true",delivery:dlv.value,panel_id:isP?psel.value:"",panel_groups:isP?gboxes.filter(x=>x.cb.checked).map(x=>Number(x.cb.value)):[]}};
+  return{nodes,val}}
+async function editPlan(p){
+  const pf=await planFields(p);
+  openModal("ویرایش بسته #"+p.id,h("div",null,pf.nodes),[
+    {text:"ذخیره",cls:"pri",run:async()=>{await api("plan",Object.assign({action:"edit",id:p.id},pf.val()));toast("ذخیره شد.");render()}},{text:"انصراف",close:true}])}
+/* stock (id=0 → لینک‌های تست رایگان) */
+let sfil="free",splan="";
+async function vStock(){
+  const pr=await api("plans");
+  const cats=Object.fromEntries(pr.categories.map(c=>[c.key,c]));
+  const lab=p=>p.id===0?"🎁 تست رایگان (هر کاربر یک‌بار)":((cats[p.category]||{name:p.category}).name)+" · "+planName(p);
+  const j=await api("stock?status="+sfil+(splan?"&plan="+splan:""));
+  const byId=Object.fromEntries(j.summary.map(p=>[p.id,p]));
+  const sel=h("select",{"aria-label":"بسته"},j.summary.map(p=>h("option",{value:p.id},lab(p))));
+  if(splan)sel.value=splan;
+  const ta=h("textarea",{class:"mono tall",placeholder:"هر لینک در یک خط\nvless://...\nvmess://...","aria-label":"لینک‌ها"});
+  const add=btn("pri","plus","افزودن به انبار",safe(async()=>{
+    const r=await api("stock",{action:"add",plan_id:sel.value,links:ta.value});
+    toast(r.added+" لینک اضافه شد"+(r.dup?"، "+r.dup+" تکراری":"")+(r.invalid?"، "+r.invalid+" نامعتبر":""),r.added===0);
+    render()}));
+  const addBox=h("div",{class:"card item"},h("b",null,"افزودن لینک به انبار"),
+    h("p",{class:"muted small"},"هر خط یک لینک. بعد از تأیید پرداخت، ربات اولین لینک آزاد همان بسته را خودکار به خریدار می‌دهد و از لیست آزاد خارج می‌شود. اگر انبار خالی بود، سفارش منتظر لینک دستی تو می‌ماند. برای «🎁 تست رایگان» لینک‌های تست را اضافه کن؛ هر کاربر فقط یک‌بار می‌تواند یکی بگیرد."),
+    h("div",{class:"field"},h("label",null,"بسته"),sel),h("div",{class:"field"},ta),add);
+  const sumBox=h("div",{class:"card"},h("div",{class:"ch"},"موجودی هر بسته"),h("div",{class:"cb"},
+    j.summary.length?j.summary.map(p=>h("div",{class:"pl"},
+      h("div",null,h("b",null,lab(p)+(p.id===0?"":" (#"+p.id+")")),h("span",{class:"muted small"},"آزاد: "+fa(p.free)+(p.free?"":" ⚠️ خالی")+" · "+(p.id===0?"تست‌های داده‌شده: ":"فروخته‌شده: ")+fa(p.sold))),
+      btn("sm","","فقط این بسته",()=>{splan=String(p.id);render()}))):h("div",{class:"empty"},"اول از بخش «بسته‌ها» بسته بساز."),
+    splan?h("div",{class:"acts"},btn("","","همه‌ی بسته‌ها",()=>{splan="";render()})):null));
+  const chips=h("div",{class:"chips"},[["free","آزاد (موجود)"],["sold","فروخته‌شده / تحویل‌شده"]].map(([id,l])=>h("button",{class:"chip",type:"button","aria-pressed":String(id===sfil),onclick:()=>{sfil=id;render()}},l)));
+  const row=s=>h("div",{class:"card item"},
+    h("div",{class:"hd"},h("span",{class:"muted small"},"#"+s.id+" · "+(byId[s.plan_id]?lab(byId[s.plan_id]):"بسته‌ی حذف‌شده")),
+      s.status==="sold"?h("span",{class:"st delivered"},s.plan_id===0?"تست داده شد":"فروخته شد"):h("span",{class:"st approved"},"آزاد")),
+    h("div",{class:"linkbox mono"},s.link),
+    s.status==="sold"
+      ?h("div",{class:"kv"},h("div",null,"تحویل به: ",h("b",null,(s.full_name||"نامشخص")+(s.username?" (@"+s.username+")":""))),h("div",null,"آیدی تلگرام: ",h("b",{class:"mono"},String(s.user_id))),h("div",null,s.order_id?"سفارش: ":"نوع: ",h("b",{class:"mono"},s.order_id?String(s.order_id):"تست رایگان")),h("div",null,"زمان: ",h("b",null,fdate(s.sold_at))))
+      :h("div",{class:"acts"},btn("bad","x","حذف",safe(async()=>{if(await confirmBox("این لینک از انبار حذف شود؟","حذف",true)){await api("stock",{action:"delete",id:s.id});toast("حذف شد.");render()}}))));
+  return h("div",null,sumBox,addBox,chips,...(j.items.length?j.items.map(row):[h("div",{class:"empty"},sfil==="free"?"لینک آزادی در انبار نیست.":"هنوز لینکی فروخته نشده.")]))}
+/* panels: PasarGuard (سنایی/3x-ui و ربکا: به‌زودی) */
+const pfield=(l,n)=>h("div",{class:"field"},h("label",null,l),n);
+async function vPanels(){
+  const {items}=await api("panels");
+  const nm=h("input",{maxlength:"40",placeholder:"مثلاً سرور اصلی","aria-label":"نام پنل"});
+  const url=h("input",{class:"mono",placeholder:"https://panel.example.org","aria-label":"آدرس پنل",autocomplete:"off"});
+  const us=h("input",{class:"mono",placeholder:"admin","aria-label":"نام کاربری ادمین پنل",autocomplete:"off"});
+  const pw=h("input",{class:"mono",type:"password","aria-label":"رمز ادمین پنل",autocomplete:"new-password"});
+  const add=btn("pri","plus","اتصال و افزودن",safe(async()=>{const r=await api("panels",{action:"add",type:"pasarguard",name:nm.value,url:url.value,username:us.value,password:pw.value});toast(r.groups==null?"متصل شد؛ اما این ادمین اجازه‌ی دیدن لیست گروه‌ها را ندارد (در «تست» توضیح داده شده).":"متصل شد؛ "+fa(r.groups)+" گروه پیدا شد.");render()}));
+  const form=h("div",{class:"card item"},h("b",null,"افزودن پنل PasarGuard"),
+    h("p",{class:"muted small"},"فقط بعد از اتصال موفق ذخیره می‌شود. بهتر است در PasarGuard یک ادمین جدا فقط برای ربات بسازی (نه owner). رمز به‌صورت رمزشده ذخیره می‌شود. کاربرهای ساخته‌شده فقط وقتی به سرور وصل می‌شوند که حداقل یک Group با اینباند داشته باشند."),
+    h("div",{class:"g3"},pfield("نام",nm),pfield("آدرس پنل",url),pfield("نام کاربری ادمین",us),pfield("رمز ادمین",pw)),add);
+  const row=p=>{
+    const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!p.active),"aria-label":"فعال بودن پنل "+p.name,onclick:safe(async()=>{await api("panels",{action:"toggle",id:p.id});render()})});
+    return h("div",{class:"pl"},h("div",null,h("b",null,p.name,h("span",{class:"tagx"},"PasarGuard")),h("span",{class:"muted small mono"},p.base_url+" · "+p.username)),
+      btn("","check","تست و گروه‌ها",()=>testPanel(p)),btn("","edit","ویرایش",()=>editPanel(p)),
+      btn("bad","x","حذف",safe(async()=>{if(await confirmBox("پنل «"+p.name+"» حذف شود؟","حذف",true)){await api("panels",{action:"delete",id:p.id});toast("حذف شد.");render()}})),sw)};
+  const soon=(n,d)=>h("div",{class:"pl"},h("div",null,h("b",null,n),h("span",{class:"muted small"},d)),h("span",{class:"tagx"},"به‌زودی"));
+  return h("div",null,
+    h("div",{class:"card"},h("div",{class:"ch"},"پنل‌های متصل"),h("div",{class:"cb"},items.length?items.map(row):h("div",{class:"empty"},"هنوز پنلی متصل نکرده‌ای."))),
+    form,
+    h("div",{class:"card"},h("div",{class:"ch"},"انواع پنل"),h("div",{class:"cb"},
+      h("div",{class:"pl"},h("div",null,h("b",null,"PasarGuard"),h("span",{class:"muted small"},"فعال؛ ساخت کاربر با حجم، زمان و Group")),h("span",{class:"st delivered"},"فعال")),
+      soon("سنایی (3x-ui)","پشتیبانی در نسخه‌های بعد"),soon("ربکا (Rebecca)","پشتیبانی در نسخه‌های بعد"))))}
+async function testPanel(p){
+  const body=h("div",{class:"empty"},"در حال اتصال…");
+  openModal("اتصال به "+p.name,body,[{text:"بستن",close:true}]);
+  try{const j=await api("panels",{action:"test",id:p.id});if(j.limited){body.replaceWith(h("div",null,h("p",{class:"small"},"⚠️ ورود به پنل موفق بود، اما این ادمین اجازه‌ی خواندن لیست گروه‌ها را ندارد."),h("p",{class:"muted small mono"},j.detail||""),h("p",{class:"muted small"},"راه‌حل: در PasarGuard برای نقش (Role) همین ادمین، دسترسی خواندن Groups را فعال کن؛ یا از یک ادمین با دسترسی کامل (sudo/owner) استفاده کن. پنل ذخیره می‌شود و ساخت کاربر با ID گروه‌ها هم ممکن است.")));return}
+    body.replaceWith(h("div",null,h("p",{class:"small"},"✅ اتصال برقرار است. گروه‌های پنل:"),
+      ...(j.groups.length?j.groups.map(g=>h("div",{class:"row"},h("span",null,g.name+(g.disabled?" (غیرفعال)":"")),h("span",{class:"muted small mono"},"ID "+g.id+" · "+fa(g.inbounds)+" اینباند"))):[h("p",{class:"muted"},"هنوز گروهی در پنل نیست؛ در PasarGuard یک Group بساز و اینباندها را به آن بده.")])))
+  }catch(e){body.textContent="❌ "+e.message}}
+function editPanel(p){
+  const nm=h("input",{value:p.name,maxlength:"40","aria-label":"نام پنل"});
+  const url=h("input",{class:"mono",value:p.base_url,"aria-label":"آدرس پنل"});
+  const us=h("input",{class:"mono",value:p.username,"aria-label":"نام کاربری"});
+  const pw=h("input",{class:"mono",type:"password",placeholder:"خالی = بدون تغییر","aria-label":"رمز جدید",autocomplete:"new-password"});
+  openModal("ویرایش پنل",h("div",null,pfield("نام",nm),pfield("آدرس پنل",url),pfield("نام کاربری ادمین",us),pfield("رمز ادمین",pw)),[
+    {text:"ذخیره",cls:"pri",run:async()=>{await api("panels",{action:"edit",id:p.id,name:nm.value,url:url.value,username:us.value,password:pw.value});toast("ذخیره شد.");render()}},{text:"انصراف",close:true}])}
+/* discount codes */
+async function vDisc(){
+  const j=await api("coupons");
+  const code=h("input",{class:"mono",placeholder:"خالی = ساخت خودکار","aria-label":"کد",maxlength:"20"});
+  const kind=h("select",{"aria-label":"نوع"},h("option",{value:"percent"},"درصدی"),h("option",{value:"fixed"},"مبلغ ثابت (تومان)"));
+  const val=h("input",{inputmode:"numeric",placeholder:"مثلاً 20 یا 15000","aria-label":"مقدار"});
+  const max=h("input",{inputmode:"numeric",placeholder:"خالی = نامحدود","aria-label":"تعداد کل استفاده"});
+  const days=h("input",{inputmode:"numeric",placeholder:"خالی = بدون انقضا","aria-label":"اعتبار به روز"});
+  const add=btn("pri","plus","ساخت کد",safe(async()=>{const r=await api("coupon",{action:"add",code:code.value,kind:kind.value,value:val.value,max_uses:max.value,days:days.value});toast("کد "+r.code+" ساخته شد.");render()}));
+  const form=h("div",{class:"card item"},h("b",null,"ساخت کد تخفیف"),
+    h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"کد (انگلیسی)"),code),h("div",{class:"field"},h("label",null,"نوع"),kind),h("div",{class:"field"},h("label",null,"مقدار (درصد ۱ تا ۹۰ یا تومان)"),val),h("div",{class:"field"},h("label",null,"تعداد کل استفاده"),max),h("div",{class:"field"},h("label",null,"اعتبار (روز)"),days)),
+    h("p",{class:"muted small"},"هر اکانت تلگرام فقط یک بار می‌تواند از هر کد استفاده کند و وقتی تعداد کل استفاده (مثلاً ۴۰) پر شد، کد تمام می‌شود. سفارشِ لغو، منقضی یا ردشده ظرفیت را آزاد می‌کند و کاربر می‌تواند دوباره از کد استفاده کند. مبلغ نهایی هیچ‌وقت کمتر از ۱۰۰۰ تومان نمی‌شود."),add);
+  const row=c=>{
+    const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!c.active),"aria-label":"فعال بودن کد "+c.code,onclick:safe(async()=>{await api("coupon",{action:"toggle",id:c.id});render()})});
+    return h("div",{class:"pl"},h("div",null,h("b",{class:"mono"},c.code),
+      h("span",{class:"muted small"},(c.kind==="percent"?fa(c.value)+"٪ تخفیف":T(c.value)+" تخفیف")+" · استفاده: "+fa(c.used)+(c.max_uses?" از "+fa(c.max_uses):" (نامحدود)")+(c.expires_at?" · تا "+fdate(c.expires_at):""))),
+      btn("bad","x","حذف",safe(async()=>{if(await confirmBox("کد "+c.code+" حذف شود؟","حذف",true)){await api("coupon",{action:"delete",id:c.id});toast("حذف شد.");render()}})),sw)};
+  return h("div",null,form,h("div",{class:"card"},h("div",{class:"ch"},"کدهای ساخته‌شده"),h("div",{class:"cb"},j.items.length?j.items.map(row):h("div",{class:"empty"},"هنوز کدی نساخته‌ای."))))}
+/* users */
+let uq="",urf="all";
+async function vUsers(){
+  const list=h("div"),sum=h("p",{class:"muted small"});
+  const load=async()=>{list.replaceChildren(h("div",{class:"empty"},"در حال دریافت…"));
+    try{const j=await api("users?q="+encodeURIComponent(uq)+"&ref="+urf);
+      sum.textContent="👥 "+fa(j.summary.count)+" کاربر · 🛒 مجموع خرید: "+fa(j.summary.bought_sum);
+      list.replaceChildren(...(j.items.length?j.items.map(userCard):[h("div",{class:"empty"},"کاربری پیدا نشد.")]))}catch(e){sum.textContent="";list.replaceChildren(h("div",{class:"empty"},e.message))}};
+  const chips=h("div",{class:"chips"},[["all","همه"],["yes","دعوت کرده‌اند"],["no","دعوت نکرده‌اند"]].map(([id,l])=>h("button",{class:"chip",type:"button","aria-pressed":String(id===urf),onclick:ev=>{urf=id;chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed","false"));ev.currentTarget.setAttribute("aria-pressed","true");load()}},l)));
+  const q=h("input",{type:"search",placeholder:"آیدی عددی، نام کاربری یا نام","aria-label":"جست‌وجوی کاربر",value:uq});
+  const go1=()=>{uq=q.value.trim();load()};q.addEventListener("keydown",e=>{if(e.key==="Enter")go1()});load();
+  return h("div",null,chips,h("div",{class:"tool"},q,btn("","","جست‌وجو",go1)),sum,list)}
+function userCard(u){return h("div",{class:"card item"},
+  h("div",{class:"hd"},h("div",null,h("b",null,u.full_name||"نامشخص"),u.username?" @"+u.username:""),h("span",{class:"muted small mono"},String(u.user_id))),
+  h("div",{class:"kv"},h("div",null,"موجودی کیف پول: ",h("b",null,T(u.balance))),h("div",null,"کل پورسانت: ",h("b",null,T(u.earned))),h("div",null,"دعوت‌شده‌ها: ",h("b",null,fa(u.invited))),h("div",null,"خرید تحویل‌شده: ",h("b",null,fa(u.bought))),h("div",null,"عضویت: ",h("b",null,fdate(u.created_at)))),
+  h("div",{class:"acts"},btn("","","ارسال پیام",()=>msgUser(u)),btn("","","تغییر موجودی",()=>balUser(u))))}
+function msgUser(u){const ta=h("textarea",{placeholder:"متن پیام…","aria-label":"متن پیام"});
+  openModal("پیام به "+u.user_id,h("div",{class:"field"},ta),[{text:"ارسال",cls:"pri",run:async()=>{await api("user",{action:"message",id:u.user_id,text:ta.value});toast("ارسال شد.")}},{text:"انصراف",close:true}])}
+function balUser(u){const d=h("input",{class:"mono",inputmode:"numeric",placeholder:"مثلاً 20000 یا -5000","aria-label":"تغییر موجودی"});
+  openModal("تغییر موجودی "+u.user_id,h("div",null,h("p",{class:"muted small"},"موجودی فعلی: "+T(u.balance)+". عدد مثبت افزایش و منفی کاهش است؛ به کاربر پیام داده می‌شود. این موجودی را کاربر می‌تواند برای خرید هم خرج کند."),h("div",{class:"field"},d)),[{text:"اعمال",cls:"pri",run:async()=>{await api("user",{action:"balance",id:u.user_id,delta:d.value});toast("موجودی تغییر کرد.");render()}},{text:"انصراف",close:true}])}
+/* settings */
+function trialCard(s,panels){
+  const isP=String(s.trial_source||"stock").indexOf("panel:")===0;
+  const src=h("select",{"aria-label":"منبع تست رایگان","data-k":"trial_source"});
+  src.appendChild(h("option",{value:"stock"},"📦 مخزن (لینک‌های آماده‌ی انبار)"));
+  panels.forEach(function(x){src.appendChild(h("option",{value:"panel:"+x.id,disabled:!x.active},x.name+" · PasarGuard"+(x.active?"":" (غیرفعال)")))});
+  src.appendChild(h("option",{value:"soon:sanaei",disabled:true},"سنایی (3x-ui) · به‌زودی"));
+  src.appendChild(h("option",{value:"soon:rebecca",disabled:true},"ربکا (Rebecca) · به‌زودی"));
+  src.value=isP?String(s.trial_source):"stock";
+  let gsel=[];
+  try{gsel=JSON.parse(s.trial_groups||"[]").map(Number)}catch(e){}
+  const hidden=h("input",{type:"hidden","data-k":"trial_groups"});
+  hidden.value=JSON.stringify(gsel);
+  const tgb=h("input",{inputmode:"numeric","data-k":"trial_gb","aria-label":"حجم تست",value:String(s.trial_gb!=null?s.trial_gb:"1")});
+  const tdays=h("input",{inputmode:"numeric","data-k":"trial_days","aria-label":"مدت تست",value:String(s.trial_days!=null?s.trial_days:"1")});
+  const glist=h("div",{class:"cb"});
+  const sync=function(){hidden.value=JSON.stringify(Array.prototype.filter.call(glist.querySelectorAll("input[type=checkbox]"),function(c){return c.checked}).map(function(c){return Number(c.value)}))};
+  glist.addEventListener("change",sync);
+  const load=async function(){
+    if(src.value.indexOf("panel:")!==0){glist.replaceChildren();hidden.value="[]";return}
+    const pid=Number(src.value.slice(6));
+    glist.replaceChildren(h("p",{class:"muted small"},"در حال خواندن گروه‌های پنل…"));
+    try{
+      const j=await api("panels",{action:"test",id:pid});
+      const groups=j.groups||[];
+      if(!groups.length){glist.replaceChildren(h("p",{class:"muted small"},j.hint||"گروهی در این پنل پیدا نشد."));return}
+      glist.replaceChildren(...groups.map(function(g){return h("label",{class:"row"},h("span",null,g.name+(g.disabled?" (غیرفعال)":"")+"  ·  ID "+g.id),h("input",{type:"checkbox",value:String(g.id),checked:gsel.indexOf(Number(g.id))>=0?true:null}))}));
+      sync();
+    }catch(e){glist.replaceChildren(h("p",{class:"muted small"},"خطا: "+e.message))}
+  };
+  src.addEventListener("change",function(){gsel=[];load()});
+  if(isP)load();
+  return h("div",{class:"card item"},h("b",null,"منبع تست رایگان"),
+    h("p",{class:"muted small"},"فقط یک منبع فعال است. مخزن = لینک‌های آماده‌ی انبار. پنل = برای هر کاربر یک کاربر تستی جدید در پنل ساخته می‌شود (هر اکانت فقط یک‌بار)."),
+    h("div",{class:"field"},h("label",null,"منبع"),src),
+    h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"حجم تست (گیگ؛ ۰ = نامحدود)"),tgb),h("div",{class:"field"},h("label",null,"مدت تست (روز؛ ۰ = بدون محدودیت)"),tdays)),
+    h("div",{class:"field"},h("label",null,"گروه‌های تست در پنل انتخاب‌شده (فقط برای حالت پنل)"),glist),
+    hidden)}
+async function vSet(){
+  const {settings:s}=await api("settings");let tpanels=[];try{tpanels=((await api("panels")).items||[]).filter(x=>x.active||true)}catch(e){}
+  const inp=(k,l)=>{const i=h("input",{value:s[k],inputmode:"numeric","aria-label":l});i.dataset.k=k;return h("div",{class:"field"},h("label",null,l),i)};
+  const swt=(k,l)=>{const b=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(s[k]==="1"),"aria-label":l});b.dataset.k=k;b.dataset.t="bool";b.addEventListener("click",()=>b.setAttribute("aria-checked",String(b.getAttribute("aria-checked")!=="true")));return h("div",{class:"row"},h("span",null,l),b)};
+  const mode=h("select",{"aria-label":"نوع پورسانت"},h("option",{value:"fixed"},"مبلغ ثابت (تومان)"),h("option",{value:"percent"},"درصد از مبلغ خرید"));mode.value=s.ref_mode;mode.dataset.k="ref_mode";
+  const pay=h("textarea",{"aria-label":"اطلاعات پرداخت"});pay.value=s.pay_info;pay.dataset.k="pay_info";
+  const sup=h("input",{value:s.support,"aria-label":"آیدی پشتیبانی"});sup.dataset.k="support";
+  const tinfo=h("input",{value:s.trial_info||"",maxlength:"120",placeholder:"مثلاً ۱ گیگ، ۱ روزه","aria-label":"توضیح تست رایگان"});tinfo.dataset.k="trial_info";
+  const form=h("div",null,
+    h("div",{class:"card item"},h("b",null,"پورسانت دعوت"),swt("ref_enabled","پورسانت دعوت فعال باشد"),h("div",{class:"field"},h("label",null,"نوع پورسانت"),mode),inp("ref_value","مقدار (تومان، یا درصد ۱ تا ۹۰)"),swt("ref_first_only","فقط برای خرید اول دوست دعوت‌شده")),
+    h("div",{class:"card item"},h("b",null,"تست رایگان"),h("p",{class:"muted small"},"دکمه‌ی «🆓 دریافت تست رایگان» در منوی ربات و مینی‌اپ. هر اکانت تلگرام فقط یک‌بار می‌تواند یک لینک بگیرد. لینک‌های تست را در «انبار لینک» ← «🎁 تست رایگان» اضافه کن."),swt("trial_enabled","تست رایگان فعال باشد"),h("div",{class:"field"},h("label",null,"توضیح تست (در پیام کاربر نمایش داده می‌شود؛ اختیاری)"),tinfo)),
+    trialCard(s,tpanels),h("div",{class:"card item"},h("b",null,"سفارش و کیف پول"),inp("order_expiry_h","انقضای سفارش بدون رسید (ساعت)"),inp("max_open","سقف سفارش باز هر کاربر"),inp("min_topup","حداقل مبلغ شارژ کیف پول (تومان)")),
+    h("div",{class:"card item"},h("b",null,"ولت‌های کریپتو"),h("p",{class:"muted small"},"فقط حروف انگلیسی و عدد، بدون فاصله. خالی بگذاری یعنی آن ارز غیرفعال است."),inp("wallet_trx","آدرس ولت ترون (TRX)"),inp("wallet_usdt","آدرس ولت تتر (USDT)"),inp("wallet_ton","آدرس ولت گرام (TON)"),inp("usd_irt","نرخ دلار به تومان (برای محاسبه‌ی ارز)")),
+    h("div",{class:"card item"},h("b",null,"متن‌ها"),h("div",{class:"field"},h("label",null,"اطلاعات پرداخت (شماره کارت و …، حداکثر ۳۰۰ کاراکتر)"),pay),h("div",{class:"field"},h("label",null,"آیدی پشتیبانی (مثلاً @your_support)"),sup)));
+  const save=btn("pri","check","ذخیره‌ی تنظیمات",safe(async()=>{const values={};form.querySelectorAll("[data-k]").forEach(el=>{values[el.dataset.k]=el.dataset.t==="bool"?(el.getAttribute("aria-checked")==="true"?"1":"0"):el.value});await api("settings",{values});toast("تنظیمات ذخیره شد.")}));
+  return h("div",null,form,save)}
+/* boot */
+if(token)showApp();
+})();
+</script>
+</body>
+</html>
+

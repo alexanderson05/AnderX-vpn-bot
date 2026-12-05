@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04030c">
+<title>AnderX vpn-bot</title>
+<style>
+:root{
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Vazirmatn", Tahoma, Arial, sans-serif;
+  --bg:#0b0d1a; --ink:#f5f7ff; --mute:rgba(235,240,255,.62);
+  --glass: rgba(255,255,255,.10);
+  --glass-strong: rgba(255,255,255,.16);
+  --edge: rgba(255,255,255,.28);
+  --accent:#7ea8ff; --accent2:#b07cff; --ok:#49e0a4; --bad:#ff7d93; --warn:#ffc86b;
+  --r: 26px;
+  color-scheme: dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.7}
+body{
+  background:
+    radial-gradient(60% 45% at 15% 10%, #3b3fd6aa 0, transparent 70%),
+    radial-gradient(55% 45% at 90% 25%, #b03ff0a0 0, transparent 70%),
+    radial-gradient(60% 50% at 40% 95%, #2f8fffa0 0, transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  padding-top: env(safe-area-inset-top);
+  overflow-x:hidden;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.hidden{display:none!important}
+.glass{
+  background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.05));
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--edge);
+  box-shadow: 0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06);
+  border-radius: var(--r);
+}
+.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;margin:8px 12px 0;border-radius:24px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:12px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.logo span{display:grid;place-items:center;width:100%;height:100%;background:#171044;color:#f4efff;font-weight:800;letter-spacing:.04em}
+.brand b{display:block;font-size:16px;font-weight:700;letter-spacing:.2px}
+.brand small{color:var(--mute);font-size:11px}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+
+/* pages */
+.page{display:none;padding:14px 14px 0;animation:fade .3s ease}
+.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.h1{font-size:28px;font-weight:700;margin:10px 4px 4px;letter-spacing:-.3px}
+.sub{color:var(--mute);margin:0 4px 16px;font-size:13px}
+.sec{font-size:13px;color:var(--mute);margin:20px 6px 8px;font-weight:600}
+.card{padding:18px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.muted{color:var(--mute);font-size:13px}
+.small{font-size:12px}
+.mono{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,monospace;word-break:break-all;font-size:13px}
+
+/* hero */
+.hero{padding:22px;margin-bottom:14px;background:linear-gradient(150deg,rgba(126,168,255,.45),rgba(176,124,255,.30) 60%,rgba(255,255,255,.04));}
+.hero h2{margin:0 0 4px;font-size:21px;font-weight:700}
+.hero p{margin:0 0 14px;color:rgba(255,255,255,.8);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-size:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.18)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:18px;font-weight:600;font-size:15px;background:linear-gradient(150deg,#8fb4ff,#b07cff);color:#0b0d1a;box-shadow:0 8px 22px rgba(126,168,255,.35), inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--glass-strong);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.3);border:1px solid var(--edge)}
+.btn.danger{background:rgba(255,125,147,.18);color:var(--bad);border:1px solid rgba(255,125,147,.4)}
+.btn:disabled{opacity:.5}
+.btn.block{width:100%}
+
+/* quick tiles */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{padding:16px;text-align:right;display:flex;flex-direction:column;gap:10px;min-height:118px}
+.tile .ico{width:26px;height:26px;color:var(--accent)}
+.tile b{font-size:15px;font-weight:600}
+.tile small{color:var(--mute);font-size:12px}
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
+
+/* segment */
+.seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(0,0,0,.25);overflow-x:auto;scrollbar-width:none;margin-bottom:14px}
+.seg button{flex:1 0 auto;padding:9px 12px;border-radius:12px;color:var(--mute);font-size:13px;white-space:nowrap}
+.seg button.on{background:rgba(255,255,255,.18);color:var(--ink);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* plan card */
+.plan{padding:18px;margin-bottom:12px;position:relative}
+.plan .tags{position:absolute;top:-10px;inset-inline-start:16px;display:flex;gap:6px}
+.tag{padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600;background:linear-gradient(120deg,#ffb36b,#ff6b9a);color:#2a0d1c;box-shadow:0 4px 12px rgba(255,107,154,.4)}
+.tag.b{background:linear-gradient(120deg,#8fb4ff,#b07cff);color:#0b0d1a}
+.plan h3{margin:0 0 6px;font-size:17px;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.chip{padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.1);font-size:12px;color:var(--mute)}
+.plan .foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.price{font-size:18px;font-weight:700}
+.price small{font-size:12px;color:var(--mute);font-weight:400}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:50;background:rgba(3,4,12,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex;animation:fadein .2s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:30px 30px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(40,44,86,.92),rgba(16,18,38,.96));border:1px solid var(--edge);border-bottom:0;box-shadow:0 -10px 40px rgba(0,0,0,.5);animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.grab{width:40px;height:5px;border-radius:9px;background:rgba(255,255,255,.3);margin:0 auto 14px}
+.sheet h3{margin:0 0 6px;font-size:19px;font-weight:700}
+.sheet p{margin:0 0 12px;color:var(--mute);font-size:13px}
+.field{margin:12px 0}
+.field label{display:block;font-size:12px;color:var(--mute);margin:0 4px 6px}
+.input{width:100%;padding:13px 15px;border-radius:16px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);color:var(--ink);outline:none;direction:ltr;text-align:left}
+.input:focus{border-color:var(--accent)}
+.acts{display:grid;gap:10px;margin-top:14px}
+.sheet .msg{min-height:20px;font-size:13px;margin-top:8px;text-align:center}
+
+/* services */
+.svc{padding:16px;margin-bottom:12px}
+.svc-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.svc-top b{font-size:15px}
+.badge{font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:var(--mute)}
+.badge.ok{background:rgba(73,224,164,.18);color:var(--ok)}
+.linkbox{padding:12px;border-radius:14px;background:rgba(0,0,0,.3);font-size:12px;margin:10px 0;color:#cfe0ff}
+
+/* wallet */
+.balance{font-size:34px;font-weight:700;letter-spacing:-.5px;margin:6px 0 2px}
+.lock{padding:16px;border-radius:18px;background:rgba(255,200,107,.1);border:1px solid rgba(255,200,107,.3);color:#ffe2a8;font-size:13px;line-height:1.9}
+.cardnum{padding:14px;border-radius:16px;background:rgba(0,0,0,.3);font-family:ui-monospace,Menlo,monospace;direction:ltr;text-align:left;font-size:16px;letter-spacing:.5px;margin-top:8px}
+
+/* list rows (profile/help) */
+.list{padding:4px 0;overflow:hidden}
+.li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.li:last-child{border-bottom:0}
+.li span{color:var(--mute);font-size:13px}
+.li b{font-weight:600;font-size:14px}
+
+/* tab bar */
+.tabbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;width:min(430px,calc(100% - 28px));display:grid;grid-template-columns:repeat(4,1fr);padding:8px;border-radius:30px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:20px;color:var(--mute);font-size:11px;transition:all .25s}
+.tab .ico{width:24px;height:24px}
+.tab.on{color:var(--ink);background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* toast */
+.toast{position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-30px);opacity:0;z-index:70;padding:12px 18px;border-radius:18px;max-width:calc(100% - 32px);text-align:center;font-size:13px;transition:all .3s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.bad{color:#ffd6dd}
+.empty{text-align:center;padding:30px 16px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.sk{height:90px;border-radius:24px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.14),rgba(255,255,255,.06));background-size:200% 100%;animation:sh 1.4s infinite;margin-bottom:12px}
+@keyframes sh{to{background-position:-200% 0}}
+
+:root{--bg:#04030c;--ink:#fff;--mute:#a9b3d6;--accent:#22d3ee;--accent2:#a78bfa;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--edge:rgba(167,139,250,.26);--glass-strong:rgba(139,92,246,.18);--r:22px}
+
+html{background:var(--bg)}
+body{background:transparent!important}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+body::before{background:
+ radial-gradient(ellipse 62% 36% at 80% 6%,rgba(139,92,246,.50),transparent 70%),
+ radial-gradient(ellipse 58% 30% at 14% 12%,rgba(34,211,238,.30),transparent 70%),
+ radial-gradient(ellipse 50% 24% at 52% 24%,rgba(45,212,191,.16),transparent 72%),
+ radial-gradient(ellipse 40% 22% at 30% 40%,rgba(232,121,249,.10),transparent 72%),
+ linear-gradient(180deg,#080522 0%,#04030c 58%,#02020a 100%);animation:aurora 26s ease-in-out infinite}
+body::after{background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 420%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232a1a6e%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%230a0626%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23160d45%22/%3E%3Cstop offset=%221%22 stop-color=%22%2306041a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22c%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%230b0730%22/%3E%3Cstop offset=%221%22 stop-color=%22%2303020b%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22e%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%2322d3ee%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23a78bfa%22 stop-opacity=%22.7%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e879f9%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M0 250 120 190 240 240 380 140 520 235 640 180 780 250 920 150 1060 230 1200 165 1340 240 1480 185 1600 235V420H0Z%22 fill=%22url(%23a)%22/%3E%3Cpath d=%22M0 300 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250V420H0Z%22 fill=%22url(%23b)%22/%3E%3Cpath d=%22M0 255 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250%22 fill=%22none%22 stroke=%22url(%23e)%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M0 360 180 320 330 355 520 300 720 350 900 310 1100 355 1300 315 1460 350 1600 325V420H0Z%22 fill=%22url(%23c)%22/%3E%3C/svg%3E") bottom/100% 40vh no-repeat,url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22640%22 height=%22640%22%3E%3Ccircle cx=%22207.3%22 cy=%2296.5%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22234.0%22 cy=%2237.1%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2255.0%22 cy=%22267.6%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%2237.8%22 cy=%22361.9%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%2231.7%22 cy=%22141.5%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22268.2%22 cy=%22346.0%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%2266.0%22 cy=%22365.6%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22350.6%22 cy=%2240.2%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22435.5%22 cy=%22273.7%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22231.4%22 cy=%22159.0%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22367.6%22 cy=%22336.1%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22389.7%22 cy=%2246.8%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22484.6%22 cy=%2297.3%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22615.7%22 cy=%2249.7%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.55%22/%3E%3Ccircle cx=%22445.0%22 cy=%22380.4%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22537.6%22 cy=%22604.6%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22467.9%22 cy=%22198.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22458.6%22 cy=%22567.7%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22227.5%22 cy=%22391.0%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22491.7%22 cy=%2282.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22586.8%22 cy=%22317.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22351.6%22 cy=%22565.4%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22631.3%22 cy=%22436.9%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2253.1%22 cy=%2296.8%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22531.9%22 cy=%22116.7%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22268.1%22 cy=%22236.3%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22441.9%22 cy=%22329.9%22 r=%221.2%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22575.7%22 cy=%22499.2%22 r=%221.2%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22255.3%22 cy=%2266.3%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%2243.1%22 cy=%22133.6%22 r=%220.6%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22384.5%22 cy=%2265.5%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22607.3%22 cy=%22392.8%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%2295.1%22 cy=%22161.4%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%2278.6%22 cy=%22543.3%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22199.6%22 cy=%2292.2%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22530.5%22 cy=%22103.3%22 r=%220.5%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%2293.8%22 cy=%22347.6%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22445.6%22 cy=%22167.1%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22494.0%22 cy=%22340.9%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22392.5%22 cy=%22504.6%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22473.5%22 cy=%22145.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22467.8%22 cy=%22633.3%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22123.9%22 cy=%22387.3%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.8%22/%3E%3Ccircle cx=%22611.2%22 cy=%22233.4%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22300.9%22 cy=%22216.2%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22581.9%22 cy=%22220.2%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22500.7%22 cy=%22480.1%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22505.0%22 cy=%22212.8%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.8%22/%3E%3Ccircle cx=%22475.7%22 cy=%2254.3%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%2217.6%22 cy=%22378.1%22 r=%220.9%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22420.7%22 cy=%22224.3%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%229.1%22 cy=%22621.4%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22631.4%22 cy=%22124.7%22 r=%220.6%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22136.2%22 cy=%22320.7%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.55%22/%3E%3Ccircle cx=%22348.4%22 cy=%22533.9%22 r=%220.5%22 fill=%22%23a5f3fc%22 opacity=%220.55%22/%3E%3Ccircle cx=%22424.0%22 cy=%22521.6%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22340.4%22 cy=%22335.0%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22389.5%22 cy=%22496.7%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22303.0%22 cy=%22464.1%22 r=%221.2%22 fill=%22%23c4b5fd%22 opacity=%220.25%22/%3E%3Ccircle cx=%22436.7%22 cy=%22339.7%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.25%22/%3E%3Ccircle cx=%22159.0%22 cy=%22177.2%22 r=%220.5%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22486.4%22 cy=%22584.0%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22443.3%22 cy=%22289.5%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3Ccircle cx=%22447.5%22 cy=%22561.0%22 r=%220.7%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%2287.8%22 cy=%2277.8%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22429.5%22 cy=%22274.1%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.55%22/%3E%3Ccircle cx=%22574.1%22 cy=%2298.8%22 r=%220.7%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3Ccircle cx=%22565.0%22 cy=%22619.2%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.25%22/%3E%3Ccircle cx=%22566.4%22 cy=%22104.2%22 r=%220.6%22 fill=%22%23a5f3fc%22 opacity=%220.4%22/%3E%3Ccircle cx=%22636.2%22 cy=%22258.4%22 r=%220.9%22 fill=%22%23c4b5fd%22 opacity=%220.4%22/%3E%3C/svg%3E") 0 0/640px 640px repeat;-webkit-mask-image:none}
+@keyframes aurora{0%,100%{transform:translate3d(0,0,0) scale(1);opacity:.95}50%{transform:translate3d(1.5%,1%,0) scale(1.07);opacity:1}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+body{padding-top:env(safe-area-inset-top)}
+.glass{background:linear-gradient(165deg,rgba(32,24,82,.58),rgba(9,7,28,.60));backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--edge);box-shadow:0 18px 40px -22px #000,inset 0 1px 0 rgba(255,255,255,.08)}
+.logo{border-radius:14px;box-shadow:0 0 0 1px rgba(167,139,250,.45),0 6px 18px -6px rgba(124,58,237,.75)}
+.h1{background:linear-gradient(90deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 88% 0%,rgba(139,92,246,.55),transparent 60%),radial-gradient(90% 80% at 0% 100%,rgba(34,211,238,.28),transparent 62%),linear-gradient(165deg,rgba(24,17,64,.85),rgba(8,6,26,.85))}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:48%;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 420%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232a1a6e%22 stop-opacity=%22.55%22/%3E%3Cstop offset=%221%22 stop-color=%22%230a0626%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23160d45%22/%3E%3Cstop offset=%221%22 stop-color=%22%2306041a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22c%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%230b0730%22/%3E%3Cstop offset=%221%22 stop-color=%22%2303020b%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22e%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%2322d3ee%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23a78bfa%22 stop-opacity=%22.7%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e879f9%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M0 250 120 190 240 240 380 140 520 235 640 180 780 250 920 150 1060 230 1200 165 1340 240 1480 185 1600 235V420H0Z%22 fill=%22url(%23a)%22/%3E%3Cpath d=%22M0 300 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250V420H0Z%22 fill=%22url(%23b)%22/%3E%3Cpath d=%22M0 255 140 235 260 290 420 205 560 285 700 225 860 300 1000 215 1140 290 1300 225 1450 295 1600 250%22 fill=%22none%22 stroke=%22url(%23e)%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M0 360 180 320 330 355 520 300 720 350 900 310 1100 355 1300 315 1460 350 1600 325V420H0Z%22 fill=%22url(%23c)%22/%3E%3C/svg%3E") bottom/100% 100% no-repeat;opacity:.85;pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.pill{background:rgba(4,3,12,.45);border-color:rgba(167,139,250,.35)}
+.btn{background:linear-gradient(135deg,#7c3aed,#8b5cf6 55%,#6366f1);color:#fff;box-shadow:0 10px 26px -12px rgba(124,58,237,.95),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.ghost{background:rgba(139,92,246,.14);color:var(--ink);box-shadow:none;border:1px solid var(--edge)}
+.btn.danger{background:rgba(251,113,133,.14);color:var(--bad);border:1px solid rgba(251,113,133,.4);box-shadow:none}
+.tile{transition:transform .15s,border-color .2s}.tile:active{transform:scale(.98)}
+.tile .ico{width:44px;height:44px;padding:11px;border-radius:14px;color:#e0e7ff;background:linear-gradient(145deg,rgba(139,92,246,.38),rgba(34,211,238,.14));border:1px solid rgba(167,139,250,.32)}
+.seg{background:rgba(4,3,12,.45);border:1px solid var(--line,rgba(167,139,250,.16))}
+.seg button.on{background:linear-gradient(135deg,rgba(124,58,237,.6),rgba(99,102,241,.35));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tag{background:linear-gradient(120deg,#e879f9,#a855f7);color:#fff;box-shadow:0 4px 14px rgba(168,85,247,.45)}
+.tag.b{background:linear-gradient(120deg,#22d3ee,#8b5cf6);color:#04030c;box-shadow:0 4px 14px rgba(34,211,238,.3)}
+.chip{background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.18)}
+.sheet{background:linear-gradient(180deg,rgba(24,17,62,.97),rgba(7,5,22,.98));border-color:var(--edge);box-shadow:0 -14px 50px rgba(0,0,0,.6)}
+.scrim{background:rgba(2,1,10,.55)}
+.input{background:rgba(4,3,12,.55);border-color:rgba(167,139,250,.22)}
+.input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.24)}
+.linkbox,.cardnum{background:rgba(4,3,12,.55);border:1px solid rgba(167,139,250,.16)}
+.badge{background:rgba(139,92,246,.16)}.badge.ok{background:rgba(52,211,153,.16);color:var(--ok)}
+.tabbar{padding:7px;border-radius:28px;background:linear-gradient(165deg,rgba(28,20,70,.80),rgba(8,6,24,.84));box-shadow:0 22px 44px -14px #000,0 0 0 1px rgba(167,139,250,.24)}
+.tab.on{color:#fff;background:linear-gradient(160deg,rgba(139,92,246,.40),rgba(34,211,238,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 18px -8px rgba(124,58,237,.9)}
+.page{animation:fade .35s cubic-bezier(.2,.8,.3,1)}
+.sk{background:linear-gradient(90deg,rgba(139,92,246,.08),rgba(139,92,246,.20),rgba(139,92,246,.08));background-size:200% 100%}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+
+<header class="top glass">
+  <div class="brand">
+    <div class="logo"><span aria-hidden="true">AX</span></div>
+    <div><b>AnderX vpn-bot</b><small id="greet">خوش آمدی</small></div>
+  </div>
+  <button class="avatar glass" id="avBtn" aria-label="پروفایل"></button>
+</header>
+
+<!-- خانه -->
+<section class="page on" id="p-home">
+  <div class="hero glass">
+    <span class="pill" id="vBadge"><span class="dot"></span><span id="vText">در حال بررسی…</span></span>
+    <h2 id="hName">کاربر</h2>
+    <p>اتصال امن، سریع و پایدار. پلن موردنظرت را انتخاب کن.</p>
+    <button class="btn" data-go="shop">مشاهده‌ی پلن‌ها</button>
+  </div>
+  <div class="grid">
+    <button class="tile glass" id="trialBtn"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><b>تست رایگان</b><small>یک‌بار برای هر کاربر</small></button>
+    <button class="tile glass" data-go="services"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><b>سرویس‌های من</b><small>لینک و وضعیت</small></button>
+    <button class="tile glass" data-go="apps"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><b>برنامه‌ها</b><small>دانلود برنامه اتصال</small></button>
+    <button class="tile glass" data-go="invite"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><b>دعوت دوستان</b><small>پورسانت بگیر</small></button>
+    <button class="tile glass" data-go="wallet"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg><b>کیف پول</b><small>موجودی و شارژ</small></button>
+    <button class="tile glass" data-go="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/></svg><b>راهنما</b><small>سؤال‌های رایج</small></button>
+  </div>
+</section>
+
+<!-- فروشگاه -->
+<section class="page" id="p-shop">
+  <h1 class="h1">فروشگاه</h1>
+  <p class="sub">بسته‌ی موردنظرت را انتخاب کن.</p>
+  <div class="seg" id="seg"></div>
+  <p class="muted small" id="catNote" style="margin:-4px 6px 12px"></p>
+  <div id="planList"><div class="sk"></div></div>
+</section>
+
+<!-- سرویس‌ها -->
+<section class="page" id="p-services">
+  <h1 class="h1">سرویس‌های من</h1>
+  <p class="sub">لینک اتصال سرویس‌های خریداری‌شده.</p>
+  <div id="svcList"><div class="sk"></div></div>
+</section>
+
+<!-- دعوت -->
+<section class="page" id="p-invite">
+  <h1 class="h1">دعوت دوستان</h1>
+  <p class="sub" id="rewardTxt">با هر خرید دوستت پورسانت بگیر.</p>
+  <div class="grid" style="margin-bottom:12px">
+    <div class="card glass" style="text-align:center"><b class="balance" style="font-size:24px" id="iCount">۰</b><div class="muted small">دعوت‌شده</div></div>
+    <div class="card glass" style="text-align:center"><b class="balance" style="font-size:24px" id="iBuy">۰</b><div class="muted small">خرید دوستان</div></div>
+  </div>
+  <div class="card glass">
+    <div class="muted small">لینک اختصاصی</div>
+    <div class="linkbox mono" id="iLink">در حال دریافت…</div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <button class="btn ghost" id="copyInv">کپی</button>
+      <button class="btn" id="shareInv">اشتراک‌گذاری</button>
+    </div>
+  </div>
+</section>
+
+<!-- برنامه‌ها -->
+<section class="page" id="p-apps">
+  <h1 class="h1">برنامه‌ها</h1>
+  <p class="sub">برنامه‌ی مناسب دستگاهت را دانلود کن.</p>
+  <div class="card glass">
+    <div class="li"><div><b>اندروید</b><div class="muted small">V2BOX</div></div><button class="btn ghost" data-open="https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box">دانلود</button></div>
+    <div class="li"><div><b>آیفون</b><div class="muted small">V2BOX (App Store)</div></div><button class="btn ghost" data-open="https://apps.apple.com/app/v2box-v2ray-client/id6446814690">دانلود</button></div>
+    <div class="li"><div><b>ویندوز</b><div class="muted small">v2rayN</div></div><button class="btn ghost" data-open="https://github.com/2dust/v2rayN/releases/download/7.15.7/v2rayN-windows-64-desktop.zip">دانلود</button></div>
+  </div>
+</section>
+
+<!-- کیف پول -->
+<section class="page" id="p-wallet">
+  <h1 class="h1">کیف پول</h1>
+  <p class="sub">موجودی و شارژ کیف پول.</p>
+  <div class="card glass">
+    <div class="muted small">موجودی</div>
+    <div class="balance" id="wBal">۰ تومان</div>
+    <div class="row"><span class="pill" id="wVerify"><span class="dot"></span><span>—</span></span></div>
+  </div>
+  <div class="card glass" id="cardBox">
+    <div class="row"><b>شماره کارت</b><button class="btn ghost" id="copyCard" style="padding:8px 14px;font-size:13px">کپی</button></div>
+    <div class="cardnum" id="wCard">—</div>
+    <p class="muted small" id="cardNote" style="margin:10px 0 0"></p>
+  </div>
+  <div class="card glass">
+    <b>شارژ کارت‌به‌کارت</b>
+    <p class="muted small" style="margin:6px 0 0">مبلغ را وارد کن و سپس در ربات، رسید را بفرست.</p>
+    <div class="field"><label for="tpAmt">مبلغ (تومان)</label><input class="input" id="tpAmt" inputmode="numeric" placeholder="مثلاً 100000"></div>
+    <button class="btn block" id="tpBtn">ادامه در ربات</button>
+    <div class="msg muted small" id="tpMsg"></div>
+  </div>
+</section>
+
+<!-- راهنما -->
+<section class="page" id="p-help">
+  <h1 class="h1">راهنما</h1>
+  <p class="sub">پاسخ سؤال‌های رایج.</p>
+  <div class="card glass list">
+    <div class="li"><b>چطور سرویس بخرم؟</b><span>شاپ ← پلن ← ثبت سفارش</span></div>
+    <div class="li"><b>پرداخت</b><span>کارت‌به‌کارت یا ارز دیجیتال</span></div>
+    <div class="li"><b>شماره کارت کجاست؟</b><span>بعد از احراز هویت</span></div>
+    <div class="li"><b>احراز هویت</b><span>از منوی ربات ← 🔐 احراز هویت</span></div>
+    <div class="li"><b>پشتیبانی</b><span>از منوی ربات ← 🎫 تیکت</span></div>
+  </div>
+</section>
+
+<!-- پروفایل -->
+<section class="page" id="p-profile">
+  <h1 class="h1">پروفایل</h1>
+  <div class="card glass" style="text-align:center">
+    <div class="avatar glass" id="pAv" style="width:84px;height:84px;margin:6px auto 10px;font-size:30px"></div>
+    <b id="pName" style="font-size:18px">—</b>
+    <div class="muted small mono" id="pHandle" style="margin-top:4px">—</div>
+  </div>
+  <div class="card glass list">
+    <div class="li"><span>شناسه‌ی تلگرام</span><b class="mono" id="pId">—</b></div>
+    <div class="li"><span>موجودی کیف پول</span><b id="pBal">—</b></div>
+    <div class="li"><span>احراز هویت</span><b id="pVer">—</b></div>
+  </div>
+  <button class="btn block" data-go="wallet">کیف پول و شارژ</button>
+</section>
+
+<nav class="tabbar glass" id="tabs">
+  <button class="tab on" data-go="home"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>خانه</button>
+  <button class="tab" data-go="shop"><svg class="ico" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>فروشگاه</button>
+  <button class="tab" data-go="services"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>سرویس‌ها</button>
+  <button class="tab" data-go="invite"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>دعوت</button>
+</nav>
+
+<!-- شیت ثبت سفارش -->
+<div class="scrim" id="orderSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3 id="osTitle">ثبت سفارش</h3>
+    <p id="osDetails"></p>
+    <div class="field">
+      <label for="cpn">کد تخفیف (اختیاری)</label>
+      <div class="row" style="gap:8px"><input class="input" id="cpn" placeholder="مثلاً OFF20" maxlength="20" autocomplete="off"><button class="btn ghost" id="cpnBtn" style="padding:12px 16px">اعمال</button></div>
+      <div class="msg small" id="cpnMsg"></div>
+    </div>
+    <div class="acts">
+      <button class="btn" id="osSubmit">ثبت سفارش</button>
+      <button class="btn ghost hidden" id="osWallet">پرداخت از کیف پول</button>
+      <button class="btn ghost" data-close>انصراف</button>
+    </div>
+    <div class="msg small muted" id="osMsg"></div>
+  </div>
+</div>
+
+<!-- شیت تست رایگان -->
+<div class="scrim" id="trialSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>تست رایگان</h3>
+    <p id="trInfo"></p>
+    <div class="linkbox mono" id="trLink"></div>
+    <div class="acts">
+      <button class="btn" id="trCopy">کپی لینک</button>
+      <button class="btn ghost" data-close>بستن</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast glass" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const API = location.origin;
+const tg = window.Telegram && window.Telegram.WebApp;
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const fa = (n) => { try { return Number(n || 0).toLocaleString("fa-IR"); } catch (e) { return String(n); } };
+const toman = (n) => fa(n) + " تومان";
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const initData = (tg && tg.initData) || "";
+const user = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+
+let CATS = {}, CAT_ORDER = [], PLANS = [], curCat = "", SETTINGS = { balance: 0, verified: false, pay_info: "", min_topup: 10000 };
+let sheetPlan = null, appliedCoupon = "", finalAmount = 0, lastInvite = "";
+
+/* ---------- ابزارها ---------- */
+let toastT = 0;
+function toast(msg, bad) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = "toast glass on" + (bad ? " bad" : "");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2800);
+}
+async function api(path, opt) {
+  opt = opt || {};
+  const headers = Object.assign({ "Content-Type": "application/json" }, initData ? { Authorization: "tma " + initData } : {});
+  const res = await fetch(API + path, Object.assign({ cache: "no-store", headers }, opt));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || "خطا (" + res.status + ")");
+  return data;
+}
+function copy(text, okMsg) {
+  const done = () => toast(okMsg || "کپی شد.");
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const b = document.createElement("textarea"); b.value = text; document.body.appendChild(b);
+  b.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("کپی انجام نشد.", true); }
+  b.remove();
+}
+function openSheet(id) { $("#" + id).classList.add("on"); }
+function closeSheets() { $$(".scrim").forEach((s) => s.classList.remove("on")); }
+function openLink(url) {
+  if (tg && tg.openLink) tg.openLink(url); else window.open(url, "_blank", "noopener");
+}
+
+/* ---------- ناوبری ---------- */
+function go(page) {
+  $$(".page").forEach((p) => p.classList.toggle("on", p.id === "p-" + page));
+  $$("#tabs .tab").forEach((t) => t.classList.toggle("on", t.dataset.go === page));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (page === "shop") loadCatalog();
+  if (page === "services") loadServices();
+  if (page === "invite") loadInvite();
+  if (page === "wallet" || page === "profile") loadWallet();
+}
+document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-go]"); if (g) return go(g.dataset.go);
+  const o = e.target.closest("[data-open]"); if (o) return openLink(o.dataset.open);
+  if (e.target.closest("[data-close]") || e.target.classList.contains("scrim")) closeSheets();
+});
+$("#avBtn").addEventListener("click", () => go("profile"));
+
+/* ---------- هویت و وضعیت ---------- */
+function renderIdentity() {
+  const name = user ? [user.first_name, user.last_name].filter(Boolean).join(" ") : "کاربر";
+  $("#hName").textContent = name;
+  const av = user && user.photo_url ? '<img alt="" src="' + esc(user.photo_url) + '">' : esc((name || "م").charAt(0));
+  $("#avBtn").innerHTML = av;
+  $("#pAv").innerHTML = av;
+  $("#pName").textContent = name;
+  $("#pHandle").textContent = user && user.username ? "@" + user.username : "بدون یوزرنیم";
+  $("#pId").textContent = user ? String(user.id) : "—";
+  const h = new Date().getHours();
+  $("#greet").textContent = (h < 12 ? "صبح" : h < 17 ? "ظهر" : h < 21 ? "عصر" : "شب") + " بخیر";
+}
+function renderVerify() {
+  const v = SETTINGS.verified;
+  const txt = v ? "احراز هویت شده" : "احراز هویت نشده";
+  const col = v ? "var(--ok)" : "var(--warn)";
+  ["#vBadge", "#wVerify"].forEach((sel) => {
+    const el = $(sel); el.style.color = col;
+    el.querySelector("span:last-child").textContent = txt;
+  });
+  $("#pVer").textContent = txt; $("#pVer").style.color = col;
+  $("#pBal").textContent = toman(SETTINGS.balance);
+  $("#wBal").textContent = toman(SETTINGS.balance);
+  const card = $("#wCard"), note = $("#cardNote");
+  const oldLock = $("#cardBox .lock"); if (oldLock && v) oldLock.remove();
+  if (v && SETTINGS.pay_info) {
+    card.textContent = SETTINGS.pay_info; card.style.filter = "none";
+    note.textContent = "شماره‌ی کارت بالا را کپی و واریز کن، سپس رسید را در ربات بفرست.";
+    $("#copyCard").classList.remove("hidden");
+  } else if (v) {
+    card.textContent = "هنوز تنظیم نشده"; note.textContent = "ادمین هنوز شماره کارت را ثبت نکرده است.";
+    $("#copyCard").classList.add("hidden");
+  } else {
+    card.textContent = "•••• •••• •••• ••••"; card.style.filter = "blur(4px)";
+    note.innerHTML = "";
+    $("#copyCard").classList.add("hidden");
+    let lk = $("#cardBox .lock");
+    if (!lk) { lk = document.createElement("div"); lk.className = "lock"; lk.style.marginTop = "10px"; note.parentNode.insertBefore(lk, note.nextSibling); }
+    lk.textContent = "برای دیدن شماره کارت، در ربات از منوی «🔐 احراز هویت» شماره‌ات را ارسال کن. پرداخت با ارز دیجیتال هم بدون احراز هویت امکان‌پذیر است.";
+  }
+}
+
+async function loadWallet() {
+  try {
+    const d = await api("/api/wallet");
+    SETTINGS = { balance: d.balance || 0, verified: !!d.verified, pay_info: d.pay_info || "", min_topup: d.min_topup || 10000 };
+  } catch (e) { toast(e.message, true); }
+  renderVerify();
+}
+
+/* ---------- خانه: تست رایگان ---------- */
+$("#trialBtn").addEventListener("click", async () => {
+  if (!initData) return toast("مینی‌اپ را از داخل ربات باز کن.", true);
+  try {
+    const d = await api("/api/trial", { method: "POST" });
+    $("#trInfo").textContent = (d.already ? "تست قبلی‌ات: " : "تست رایگان شما آماده است. ") + (d.info || "");
+    $("#trLink").textContent = d.link || "";
+    $("#trCopy").onclick = () => copy(d.link, "لینک کپی شد.");
+    openSheet("trialSheet");
+  } catch (e) { toast(e.message, true); }
+});
+
+/* ---------- فروشگاه ---------- */
+async function loadCatalog() {
+  if (PLANS.length) return renderShop();
+  try {
+    const d = await api("/api/catalog");
+    CATS = {}; CAT_ORDER = [];
+    (d.categories || []).forEach((c) => { CATS[c.key] = c; CAT_ORDER.push(c.key); });
+    PLANS = d.plans || [];
+    curCat = CAT_ORDER.find((k) => PLANS.some((p) => p.category === k)) || CAT_ORDER[0] || "";
+    renderShop();
+  } catch (e) { $("#planList").innerHTML = '<div class="empty"><b>بارگذاری ناموفق بود</b>' + esc(e.message) + "</div>"; }
+}
+const planTitle = (p) => (p.unlimited ? "نامحدود" : fa(p.gb) + " گیگ") + (p.days ? " · " + fa(p.days) + " روزه" : "");
+function renderShop() {
+  const seg = $("#seg");
+  seg.innerHTML = CAT_ORDER.filter((k) => CATS[k]).map((k) =>
+    '<button data-cat="' + esc(k) + '" class="' + (k === curCat ? "on" : "") + '">' + esc(CATS[k].name) + "</button>").join("");
+  $$("#seg button").forEach((b) => b.onclick = () => { curCat = b.dataset.cat; renderShop(); });
+  $("#catNote").textContent = (CATS[curCat] && CATS[curCat].note) || "";
+  const items = PLANS.filter((p) => p.category === curCat)
+    .sort((a, b) => (!!a.unlimited - !!b.unlimited) || (a.gb - b.gb) || ((a.days || 0) - (b.days || 0)));
+  if (!items.length) { $("#planList").innerHTML = '<div class="empty"><b>بسته‌ای نیست</b>به‌زودی اضافه می‌شود.</div>'; return; }
+  const limited = items.filter((p) => !p.unlimited && p.gb > 0);
+  const bestId = limited.length > 1 ? limited.reduce((a, b) => (b.price / b.gb < a.price / a.gb ? b : a)).id : null;
+  $("#planList").innerHTML = items.map((p) => {
+    const tags = [];
+    if (p.is_best) tags.push('<span class="tag">🔥 پرفروش</span>');
+    if (p.is_popular) tags.push('<span class="tag b">⭐ محبوب</span>');
+    if (!p.is_best && !p.is_popular && p.id === bestId) tags.push('<span class="tag b">✦ به‌صرفه</span>');
+    const per = p.unlimited ? (p.days ? "≈ " + toman(Math.round(p.price / p.days)) + " برای هر روز" : "")
+      : "≈ " + toman(Math.round(p.price / p.gb)) + " برای هر گیگ";
+    return '<div class="plan glass">' + (tags.length ? '<div class="tags">' + tags.join("") + "</div>" : "") +
+      "<h3>" + esc(CATS[p.category] ? CATS[p.category].name : "") + " · " + esc(planTitle(p)) + "</h3>" +
+      '<div class="chips"><span class="chip">' + (p.days ? "⏳ " + fa(p.days) + " روز" : "♾ بدون محدودیت زمانی") + "</span>" +
+      (CATS[p.category] && CATS[p.category].desc ? '<span class="chip">' + esc(CATS[p.category].desc) + "</span>" : "") + "</div>" +
+      (per ? '<div class="muted small" style="margin-bottom:10px">' + per + "</div>" : "") +
+      '<div class="foot"><div class="price">' + fa(p.price) + " <small>تومان</small></div>" +
+      '<button class="btn" data-plan="' + p.id + '" style="padding:10px 18px">خرید</button></div></div>';
+  }).join("");
+  $$("#planList [data-plan]").forEach((b) => b.onclick = () => openOrder(Number(b.dataset.plan)));
+}
+
+/* ---------- شیت سفارش ---------- */
+function openOrder(id) {
+  const p = PLANS.find((x) => x.id === id);
+  if (!p) return toast("این بسته دیگر موجود نیست.", true);
+  sheetPlan = p; appliedCoupon = ""; finalAmount = p.price;
+  $("#osTitle").textContent = (CATS[p.category] ? CATS[p.category].name : "") + " · " + planTitle(p);
+  $("#osDetails").textContent = "مبلغ: " + toman(p.price);
+  $("#cpn").value = ""; $("#cpnMsg").textContent = ""; $("#osMsg").textContent = "";
+  const wb = $("#osWallet");
+  wb.classList.toggle("hidden", !(SETTINGS.balance >= p.price));
+  wb.textContent = "پرداخت از کیف پول (" + toman(SETTINGS.balance) + ")";
+  openSheet("orderSheet");
+}
+$("#cpnBtn").addEventListener("click", async () => {
+  const code = $("#cpn").value.trim(); const m = $("#cpnMsg");
+  if (!code) { m.textContent = ""; appliedCoupon = ""; finalAmount = sheetPlan.price; return; }
+  try {
+    const d = await api("/api/coupon/check", { method: "POST", body: JSON.stringify({ plan_id: sheetPlan.id, code }) });
+    appliedCoupon = d.code; finalAmount = d.final; m.style.color = "var(--ok)";
+    m.textContent = "✅ اعمال شد؛ " + toman(d.discount) + " تخفیف";
+  } catch (e) { appliedCoupon = ""; finalAmount = sheetPlan.price; m.style.color = "var(--bad)"; m.textContent = e.message; }
+});
+async function submitOrder(pay) {
+  if (!sheetPlan) return;
+  const btn = pay === "wallet" ? $("#osWallet") : $("#osSubmit");
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "در حال ثبت…";
+  try {
+    const d = await api("/api/order", { method: "POST", body: JSON.stringify({
+      plan_id: sheetPlan.id, coupon: appliedCoupon || undefined, pay: pay === "wallet" ? "wallet" : undefined }) });
+    closeSheets();
+    if (d.paid) toast(d.delivered ? "پرداخت شد و سرویس تحویل داده شد." : "پرداخت شد؛ لینک به‌زودی می‌آید.");
+    else toast("سفارش ثبت شد. پرداخت را در ربات انجام بده (کارت‌به‌کارت یا ارز دیجیتال).");
+    loadWallet(); if (tg && tg.close && !d.paid) setTimeout(() => tg.close(), 1800);
+  } catch (e) { $("#osMsg").style.color = "var(--bad)"; $("#osMsg").textContent = e.message; }
+  btn.disabled = false; btn.textContent = old;
+}
+$("#osSubmit").addEventListener("click", () => submitOrder("card"));
+$("#osWallet").addEventListener("click", () => submitOrder("wallet"));
+
+/* ---------- سرویس‌ها ---------- */
+const svcLinks = {};
+async function loadServices() {
+  const box = $("#svcList");
+  if (!initData) { box.innerHTML = '<div class="empty"><b>مینی‌اپ را از داخل ربات باز کن</b></div>'; return; }
+  box.innerHTML = '<div class="sk"></div>';
+  try {
+    const list = await api("/api/services");
+    if (!list.length) { box.innerHTML = '<div class="empty"><b>هنوز سرویسی نداری</b>بعد از تأیید پرداخت، لینک اینجا می‌آید.<br><br><button class="btn" data-go="shop" style="padding:10px 18px">خرید سرویس</button></div>'; return; }
+    box.innerHTML = list.map((o) => {
+      svcLinks[o.id] = o.link || "";
+      const ok = o.status === "delivered";
+      return '<div class="svc glass"><div class="svc-top"><b>' + esc(o.name || "سرویس") + '</b><span class="badge ' + (ok ? "ok" : "") + '">' + esc(o.status_text) + "</span></div>" +
+        '<div class="muted small">' + (o.details ? esc(o.details) + " · " : "") + "کد: " + esc(o.id) + "</div>" +
+        (o.link ? '<div class="linkbox mono">' + esc(o.link) + '</div><div class="grid" style="grid-template-columns:1fr 1fr"><button class="btn" data-copy="' + esc(o.id) + '">کپی لینک</button><button class="btn danger" data-del="' + esc(o.id) + '">حذف از لیست</button></div>'
+          : '<div class="muted small" style="margin-top:8px">در انتظار تأیید پرداخت یا تحویل لینک.</div>') + "</div>";
+    }).join("");
+    $$("#svcList [data-copy]").forEach((b) => b.onclick = () => copy(svcLinks[b.dataset.copy], "لینک اشتراک کپی شد."));
+    $$("#svcList [data-del]").forEach((b) => b.onclick = async () => {
+      if (!confirm("این سرویس از لیست حذف شود؟")) return;
+      try { await api("/api/service/delete", { method: "POST", body: JSON.stringify({ id: b.dataset.del }) }); toast("حذف شد."); loadServices(); }
+      catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { box.innerHTML = '<div class="empty"><b>دریافت ناموفق بود</b>' + esc(e.message) + "</div>"; }
+}
+
+/* ---------- دعوت ---------- */
+async function loadInvite() {
+  if (!initData) { $("#iLink").textContent = "از داخل ربات باز کن."; return; }
+  try {
+    const s = await api("/api/referral");
+    lastInvite = s.link || "";
+    $("#iLink").textContent = lastInvite || "—";
+    $("#iCount").textContent = fa(s.invited); $("#iBuy").textContent = fa(s.purchases);
+    if (s.reward && s.reward.text) $("#rewardTxt").textContent = s.reward.text;
+  } catch (e) { $("#iLink").textContent = e.message; }
+}
+$("#copyInv").addEventListener("click", () => lastInvite ? copy(lastInvite, "لینک دعوت کپی شد.") : toast("لینک هنوز آماده نیست.", true));
+$("#shareInv").addEventListener("click", () => {
+  if (!lastInvite) return toast("لینک هنوز آماده نیست.", true);
+  const url = "https://t.me/share/url?url=" + encodeURIComponent(lastInvite) + "&text=" + encodeURIComponent("با AnderX vpn-bot، اتصال آزاد و سریع داشته باش.");
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else openLink(url);
+});
+
+/* ---------- شارژ کیف پول (ارسال به ربات) ---------- */
+$("#tpBtn").addEventListener("click", async () => {
+  const amt = Number(String($("#tpAmt").value).replace(/[^\d]/g, ""));
+  const m = $("#tpMsg");
+  if (!amt || amt < SETTINGS.min_topup) { m.style.color = "var(--bad)"; m.textContent = "حداقل مبلغ " + toman(SETTINGS.min_topup) + " است."; return; }
+  try {
+    await api("/api/topup", { method: "POST", body: JSON.stringify({ amount: amt }) });
+    m.style.color = "var(--ok)"; m.textContent = "در ربات، عکس رسید را بفرست.";
+    $("#tpAmt").value = ""; setTimeout(() => tg && tg.close && tg.close(), 1200);
+  } catch (e) { m.style.color = "var(--bad)"; m.textContent = e.message; }
+});
+$("#copyCard").addEventListener("click", () => copy(SETTINGS.pay_info, "شماره کارت کپی شد."));
+
+/* ---------- شروع ---------- */
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor && tg.setHeaderColor("#04030c"); tg.setBackgroundColor && tg.setBackgroundColor("#04030c"); } catch (e) {} }
+renderIdentity();
+loadWallet();
+loadCatalog();
+})();
+</script>
+</body>
+</html>
