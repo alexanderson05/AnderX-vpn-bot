@@ -30,8 +30,7 @@
 
 تصاویر از اجرای محلی نسخهٔ ۲٫۳٫۲ و داده‌های ساختگی گرفته شده‌اند. نمونهٔ ربات، متن و دکمه‌های پاسخ واقعی Worker به پیام آزمایشی تلگرام را نمایش می‌دهد. رابط خود تلگرام، پرداخت زنده و محیط عملیاتی در این مجموعه نمایش داده نشده‌اند.
 
-<details>
-<summary>ربات تلگرام و مینی‌اپ</summary>
+#### ربات تلگرام و مینی‌اپ
 
 **ربات تلگرام.** پاسخ و منوی دستور `/start` در پیش‌نمایش محلی API تلگرام.
 
@@ -41,10 +40,7 @@
 
 <img src="docs/screenshots/mini-app-home.webp" alt="خانهٔ مینی‌اپ برای کاربر نمونه" width="225"> <img src="docs/screenshots/mini-app-catalog.webp" alt="فروشگاه مینی‌اپ با بسته‌های آزمایشی" width="225"> <img src="docs/screenshots/mini-app-order-preview.webp" alt="پیش‌نمایش سفارش پیش از ثبت" width="225">
 
-</details>
-
-<details>
-<summary>پنل مدیریت وب</summary>
+#### پنل مدیریت وب
 
 **ورود.** فرم ورود به پنل با فیلد رمز خالی.
 
@@ -54,8 +50,6 @@
 
 <img src="docs/screenshots/web-admin-plans.webp" alt="دسته‌بندی و مدیریت بسته‌های آزمایشی در پنل وب" width="760">
 
-</details>
-
 ### پیش‌نیاز و نصب
 
 به Node.js نسخهٔ ۲۲٫۱۲ یا بالاتر و npm، حساب Cloudflare دارای Workers و D1، و حساب تلگرام نیاز دارید. Wrangler همراه وابستگی‌های توسعه نصب می‌شود. نشانی مخزن را با نشانی مخزن یا فورک خود جایگزین کنید. بلوک‌های فرمان به نحو Bash نوشته شده‌اند.
@@ -63,7 +57,7 @@
 </div>
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_OWNER/AnderX-vpn-bot.git
+git clone https://github.com/alexanderson05/AnderX-vpn-bot.git
 cd AnderX-vpn-bot
 npm ci
 cp wrangler.example.jsonc wrangler.jsonc
@@ -234,8 +228,7 @@ curl -fsS "$BASE_URL/api/catalog"
 
 These captures use version 2.3.2 running locally with synthetic data. The bot preview renders the Worker’s actual reply text and buttons for a synthetic Telegram update. The gallery does not show the Telegram client, live payments, or production interfaces.
 
-<details>
-<summary>Telegram bot and Mini App</summary>
+#### Telegram bot and Mini App
 
 **Telegram bot.** The `/start` reply and keyboard in a local Telegram Bot API preview.
 
@@ -245,10 +238,7 @@ These captures use version 2.3.2 running locally with synthetic data. The bot pr
 
 <img src="docs/screenshots/mini-app-home.webp" alt="Mini App home for a synthetic user" width="225"> <img src="docs/screenshots/mini-app-catalog.webp" alt="Mini App catalog with synthetic plans" width="225"> <img src="docs/screenshots/mini-app-order-preview.webp" alt="Mini App order preview before submission" width="225">
 
-</details>
-
-<details>
-<summary>Web admin</summary>
+#### Web admin
 
 **Sign-in.** The web admin form with the password field empty.
 
@@ -258,14 +248,12 @@ These captures use version 2.3.2 running locally with synthetic data. The bot pr
 
 <img src="docs/screenshots/web-admin-plans.webp" alt="Web admin plan management with synthetic categories and plans" width="760">
 
-</details>
-
 ### Requirements and installation
 
 Use Node.js 22.12 or later with npm, a Cloudflare account with Workers and D1, and a Telegram account. The development dependencies include Wrangler. Replace the clone URL with the URL of the repository or your fork. Commands use Bash syntax.
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_OWNER/AnderX-vpn-bot.git
+git clone https://github.com/alexanderson05/AnderX-vpn-bot.git
 cd AnderX-vpn-bot
 npm ci
 cp wrangler.example.jsonc wrangler.jsonc
