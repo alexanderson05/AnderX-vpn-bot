@@ -387,16 +387,41 @@ function pickReceipt(oid) {
 `;
 
 function appHtml() {
-  const endMark = "loadCatalog();\n})();";
-  if (MINI_APP_HTML.includes(endMark)) {
-    return MINI_APP_HTML.replace(endMark, () => "loadCatalog();\n" + APP_EXTRA_JS + "\n})();");
+  const m = MINI_APP_HTML.match(/loadCatalog\(\);\r?\n\}\)\(\);/);
+  if (m) {
+    return MINI_APP_HTML.replace(m[0], () => "loadCatalog();\n" + APP_EXTRA_JS + "\n})();");
   }
   return MINI_APP_HTML.replace("</body>", () => "<script>console.error(\"anderx: IIFE end marker not found; admin tile disabled\");</script>\n</body>");
 }
 
-const APP_VERSION = "2.3.2";
+const APP_VERSION = "3.0.0";
 const JSON_H = { "Content-Type": "application/json; charset=utf-8" };
 const SEC_H = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+
+const officialChannelId = (env) => {
+  const n = Number(env?.OFFICIAL_CHANNEL_ID);
+  return Number.isSafeInteger(n) && n !== 0 ? n : null;
+};
+const officialChannelUsername = (env) => String(env?.OFFICIAL_CHANNEL_USERNAME || "").trim();
+const officialChannelUrl = (env) => String(env?.OFFICIAL_CHANNEL_URL || "").trim();
+const expectedBotId = (env) => {
+  const n = Number(env?.EXPECTED_BOT_ID);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+const auditGroupId = (env) => {
+  const n = Number(env?.AUDIT_GROUP_ID);
+  return Number.isSafeInteger(n) && n !== 0 ? n : null;
+};
+const auditTopicId = (env) => {
+  const n = Number(env?.AUDIT_TOPIC_ID);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+
+const APP_CODE_TTL_SEC = 300;
+const APP_CODE_COOLDOWN_SEC = 120;
+const APP_CODE_MAX_ATTEMPTS = 5;
+const APP_CODE_AUDIT_HASHTAG = "#کد_برنامه";
+const APP_CODE_AUDIT_MAX_RETRIES = 3;
 
 const SEED_CATS = [
   ["vip", "VIP", "آیپی ثابت", "سرورهای اختصاصی با آیپی ثابت."],
@@ -705,6 +730,9 @@ export default {
 
       if (request.method === "GET" && path === "/setup") {
         if (!safeEqual(url.searchParams.get("key"), env.WEBHOOK_SECRET)) return new Response("Not Found", { status: 404 });
+        const botIdentity = await verifyBotIdentity(env);
+        const channelAccess = botIdentity.ok ? await checkBotChannelAccess(env) : { ok: false, error: botIdentity.error };
+        const auditTopicAccess = botIdentity.ok ? await checkAuditTopicAccess(env) : { ok: false, error: botIdentity.error };
         const webhook = await tg(env, "setWebhook", {
           url: `${url.origin}/webhook`,
           secret_token: env.WEBHOOK_SECRET,
@@ -718,7 +746,7 @@ export default {
           : { ok: false, description: "WEBAPP_URL is not set" };
         const commands = await setCommands(env);
         const pick = (x) => ({ ok: !!x.ok, description: x.description || "" });
-        return R({ webhook: pick(webhook), menu: pick(menu), commands, admin_panel: `${url.origin}/admin` });
+        return R({ bot_identity: botIdentity, channel_access: channelAccess, audit_topic_access: auditTopicAccess, webhook: pick(webhook), menu: pick(menu), commands, admin_panel: `${url.origin}/admin` });
       }
 
       if (request.method === "POST" && path === "/webhook") {
@@ -743,11 +771,28 @@ export default {
       await ensureSchema(env);
       const s = await getSettings(env);
       await expireOldOrders(env, Number(s.order_expiry_h));
-      await env.DB.prepare("DELETE FROM rl WHERE reset < ?").bind(Math.floor(Date.now() / 1000) - 3600).run();
+      const nowSec = Math.floor(Date.now() / 1000);
+      await env.DB.prepare("DELETE FROM rl WHERE reset < ?").bind(nowSec - 3600).run();
+      await env.DB.prepare("DELETE FROM processed_updates WHERE created_at < ?").bind(nowSec - 86400).run();
+      await expireUnusedAppCodes(env, nowSec);
+      await dispatchAppCodeAuditOutbox(env, nowSec);
+      await env.DB.prepare("DELETE FROM app_code_audit_outbox WHERE status = 'sent' AND sent_at < ?").bind(nowSec - 7 * 86400).run();
     })().catch((e) => console.error("cron failed:", e)));
     // ادامه‌ی ارسال همگانی (یک دسته در هر اجرا)
     ctx.waitUntil(bcTick(env).catch((e) => console.error("broadcast tick failed:", (e && e.stack) || e)));
   },
+};
+
+export {
+  verifyBotIdentity,
+  checkBotChannelAccess,
+  checkAuditTopicAccess,
+  checkChannelMembership,
+  issueAppVerificationCode,
+  verifyAppVerificationCode,
+  dispatchAppCodeAuditOutbox,
+  expireUnusedAppCodes,
+  ensureSchema,
 };
 
 // ---------- نقش‌های ادمین و اطلاعات کارت ثبت‌شده ----------
@@ -1649,10 +1694,17 @@ const TICKET_MAX_OPEN = 3; // حداکثر تیکت باز هم‌زمان بر�
 
 // ---------- دیتابیس ----------
 
-let _schema = null;
+const _schemas = new WeakMap();
 function ensureSchema(env) {
-  if (!_schema) _schema = migrate(env).catch((e) => { _schema = null; throw e; });
-  return _schema;
+  let p = _schemas.get(env.DB);
+  if (!p) {
+    p = migrate(env).catch((e) => {
+      _schemas.delete(env.DB);
+      throw e;
+    });
+    _schemas.set(env.DB, p);
+  }
+  return p;
 }
 
 async function addMissingColumns(env, table, cols) {
@@ -1733,6 +1785,7 @@ async function migrate(env) {
     card_override: "INTEGER NOT NULL DEFAULT 0",
     deleted: "INTEGER NOT NULL DEFAULT 0",
     bc_blocked: "INTEGER NOT NULL DEFAULT 0", // در ارسال همگانی ربات را بلاک کرده یا هرگز استارت نزده؛ با اولین تعامل صفر می‌شود
+    app_verified: "INTEGER NOT NULL DEFAULT 0",
   });
   await addMissingColumns(env, "orders", {
     price_amount: "INTEGER",
@@ -1773,6 +1826,36 @@ async function migrate(env) {
   await run(`CREATE INDEX IF NOT EXISTS idx_tm_ticket ON ticket_messages(ticket_id, id)`);
   try { await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_receipt ON orders(receipt_uid) WHERE receipt_uid IS NOT NULL`); }
   catch (e) { console.warn("receipt unique index skipped:", String(e)); }
+
+  await run(`CREATE TABLE IF NOT EXISTS processed_updates (update_id INTEGER PRIMARY KEY, created_at INTEGER NOT NULL)`);
+  await run(`CREATE TABLE IF NOT EXISTS app_verification_codes (
+    user_id INTEGER PRIMARY KEY,
+    code_hmac TEXT NOT NULL,
+    challenge_id TEXT,
+    intended_username TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    issued_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    cooldown_until INTEGER NOT NULL,
+    consumed_at INTEGER,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0
+  )`);
+  await run(`CREATE TABLE IF NOT EXISTS app_code_audit_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_key TEXT NOT NULL UNIQUE,
+    event_type TEXT NOT NULL,
+    user_ref TEXT NOT NULL,
+    code_ref TEXT,
+    message_text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at INTEGER NOT NULL,
+    next_retry_at INTEGER NOT NULL DEFAULT 0,
+    sent_at INTEGER
+  )`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_audit_outbox_pending ON app_code_audit_outbox(status, next_retry_at)`);
 }
 
 async function getSettings(env) {
@@ -1847,6 +1930,7 @@ function mainMenu(env, admin) {
     { text: "❓ راهنما", callback_data: "menu:help" },
   ]);
   rows.push([{ text: "🔐 احراز هویت", callback_data: "menu:verify" }]);
+  rows.push([{ text: "دریافت کد تأیید موقت برنامه", callback_data: "menu:appcode" }]);
   rows.push([{ text: "🎫 تیکت پشتیبانی", callback_data: "menu:tickets" }]);
   if (admin) rows.push([{ text: "⚙️ پنل مدیریت", callback_data: "menu:admin" }]);
   return { inline_keyboard: rows };
@@ -1856,6 +1940,713 @@ async function sendStart(env, id) {
   const tmp = await send(env, id, "⏳", { reply_markup: { remove_keyboard: true } });
   if (tmp?.result?.message_id) await tg(env, "deleteMessage", { chat_id: id, message_id: tmp.result.message_id });
   return send(env, id, WELCOME, { reply_markup: mainMenu(env, isAdmin(env, id)) });
+}
+
+// ---------- بررسی هویت ربات، قفل عضویت کانال، کد تأیید موقت برنامه و ممیزی ----------
+
+async function verifyBotIdentity(env) {
+  const r = await tg(env, "getMe", {});
+  if (!r || !r.ok || !r.result) return { ok: false, error: "getMe_failed" };
+  const expId = expectedBotId(env);
+  if (expId && Number(r.result.id) !== expId) {
+    console.error("bot identity mismatch:", r.result.id);
+    return { ok: false, error: "bot_id_mismatch" };
+  }
+  if (r.result.username) _botUser = r.result.username;
+  return { ok: true, id: Number(r.result.id), username: r.result.username || "" };
+}
+
+async function checkBotChannelAccess(env) {
+  const chId = officialChannelId(env);
+  if (!chId) return { ok: false, status: "unconfigured" };
+  const bot = await verifyBotIdentity(env);
+  if (!bot.ok) return { ok: false, status: "unknown", error: bot.error };
+  const r = await tg(env, "getChatMember", { chat_id: chId, user_id: bot.id });
+  if (!r || !r.ok || !r.result) return { ok: false, status: "unknown", error: r?.description || "getChatMember_failed" };
+  const st = r.result.status;
+  return { ok: st === "administrator" || st === "creator", status: st };
+}
+
+async function checkAuditTopicAccess(env) {
+  const gid = auditGroupId(env);
+  if (!gid) return { ok: false, status: "unconfigured" };
+  const bot = await verifyBotIdentity(env);
+  if (!bot.ok) return { ok: false, status: "unknown", error: bot.error };
+  const r = await tg(env, "getChatMember", { chat_id: gid, user_id: bot.id });
+  if (!r || !r.ok || !r.result) return { ok: false, status: "unknown", error: r?.description || "getChatMember_failed" };
+  const st = r.result.status;
+  const canPost = st === "creator" || st === "administrator" || st === "member";
+  return { ok: canPost, status: st, message_thread_id: auditTopicId(env) };
+}
+
+async function checkChannelMembership(env, userId) {
+  const chId = officialChannelId(env);
+  if (!chId) return { ok: true, member: true, status: "gate_disabled" };
+  const bot = await verifyBotIdentity(env);
+  if (!bot.ok) return { ok: false, member: false, apiError: true, reason: bot.error };
+  const r = await tg(env, "getChatMember", { chat_id: chId, user_id: Number(userId) });
+  if (!r || !r.ok) {
+    if (r && r.error_code === 400 && /user not found/i.test(r.description || "")) {
+      return { ok: true, member: false, status: "not_found" };
+    }
+    return { ok: false, member: false, apiError: true, reason: r?.description || "getChatMember_failed" };
+  }
+  const st = r.result?.status;
+  if (st === "creator" || st === "administrator" || st === "member") {
+    return { ok: true, member: true, status: st };
+  }
+  if (st === "restricted") {
+    return { ok: true, member: r.result?.is_member === true, status: st };
+  }
+  return { ok: true, member: false, status: st || "unknown" };
+}
+
+function channelGateKeyboard(env) {
+  const rows = [];
+  const url = officialChannelUrl(env);
+  if (url) rows.push([{ text: "Join Official Channel", url }]);
+  rows.push([{ text: "بررسی عضویت", callback_data: "gate:check" }]);
+  return { inline_keyboard: rows };
+}
+
+function gateRequiredText(env) {
+  const ch = officialChannelUsername(env);
+  return (
+    `🔒 برای استفاده از ربات، ابتدا باید در کانال رسمی${ch ? " " + ch : ""} عضو شوید.\n\n` +
+    "پس از عضویت در کانال، روی دکمه‌ی «بررسی عضویت» بزنید."
+  );
+}
+
+const GATE_API_ERROR_TEXT =
+  "⚠️ در حال حاضر امکان بررسی عضویت شما از طریق تلگرام وجود ندارد. لطفاً چند لحظه دیگر دوباره دکمه‌ی «بررسی عضویت» را بزنید.";
+
+async function requireChannelMember(env, userId, cb = null) {
+  const m = await checkChannelMembership(env, userId);
+  if (m.ok && m.member) return true;
+  if (!m.ok) {
+    if (cb) await answer(env, cb, "خطا در بررسی عضویت. لطفاً چند لحظه دیگر دوباره تلاش کنید.", true);
+    else await send(env, userId, GATE_API_ERROR_TEXT, { reply_markup: channelGateKeyboard(env) });
+    return false;
+  }
+  if (cb) {
+    await answer(env, cb, "برای ادامه باید عضو کانال رسمی باشید.", true);
+  }
+  await send(env, userId, gateRequiredText(env), { reply_markup: channelGateKeyboard(env) });
+  return false;
+}
+
+async function onGateCheck(cb, env) {
+  const id = cb.from.id;
+  const m = await checkChannelMembership(env, id);
+  if (!m.ok) {
+    await answer(env, cb, "خطا در بررسی عضویت. لطفاً چند لحظه دیگر دوباره تلاش کنید.", true);
+    return;
+  }
+  if (!m.member) {
+    await answer(env, cb, "هنوز عضو کانال رسمی نشده‌اید. ابتدا عضو شوید و دوباره «بررسی عضویت» را بزنید.", true);
+    return;
+  }
+  await answer(env, cb, "✅ عضویت شما تأیید شد.");
+  if (cb.message?.chat?.id && cb.message?.message_id) {
+    await tg(env, "editMessageText", {
+      chat_id: cb.message.chat.id,
+      message_id: cb.message.message_id,
+      text: "✅ عضویت در کانال رسمی تأیید شد.",
+    });
+  }
+  return sendStart(env, id);
+}
+
+function generateAppVerificationCode(length = 8) {
+  const max = 10 ** length;
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < limit) return String(buf[0] % max).padStart(length, "0");
+  }
+}
+
+function appCodeSecret(env) {
+  return String(env.WEBHOOK_SECRET || env.PANEL_SECRET || env.BOT_TOKEN || "");
+}
+
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmacAppCode(env, userId, issuedAt, code) {
+  const secret = appCodeSecret(env);
+  if (!secret) throw new Error("Missing HMAC secret binding");
+  return hmacHex(secret, `anderx:appcode:v1:${Number(userId)}:${Number(issuedAt)}:${String(code)}`);
+}
+
+async function auditUserRef(env, userId) {
+  const secret = appCodeSecret(env);
+  if (!secret) return "U-unconfigured";
+  const hex = await hmacHex(secret, `anderx:audit-ref:v1:${Number(userId)}`);
+  return `U-${hex.slice(0, 12)}`;
+}
+
+async function auditCodeRef(env, userId, issuedAt) {
+  const secret = appCodeSecret(env);
+  if (!secret || !issuedAt) return null;
+  const hex = await hmacHex(secret, `anderx:audit-code-ref:v1:${Number(userId)}:${Number(issuedAt)}`);
+  return `C-${hex.slice(0, 10)}`;
+}
+
+function escAudit(val) {
+  return String(val ?? "")
+    .replace(/[@/#\r\n\t\x00-\x1f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
+function formatAuditTimestamp(sec) {
+  return new Date(Number(sec) * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+}
+
+function formatAppCodeAuditMessage(title, lines, nowSec) {
+  const body = [
+    `🛡 ${escAudit(title)}`,
+    ...lines.map((l) => escAudit(l)).filter(Boolean),
+    `🕒 زمان: ${formatAuditTimestamp(nowSec)}`,
+    "",
+    APP_CODE_AUDIT_HASHTAG,
+  ];
+  return body.join("\n");
+}
+
+async function dispatchAppCodeAuditOutbox(env, nowSec = Math.floor(Date.now() / 1000)) {
+  const gid = auditGroupId(env);
+  if (!gid) return;
+  const tid = auditTopicId(env);
+  try {
+    const { results } = await db(
+      env,
+      `SELECT id, event_type, message_text, attempts
+       FROM app_code_audit_outbox
+       WHERE status = 'pending' AND next_retry_at <= ? AND attempts < ?
+       ORDER BY id ASC LIMIT 10`,
+      nowSec,
+      APP_CODE_AUDIT_MAX_RETRIES
+    ).all();
+    for (const row of results || []) {
+      const payload = {
+        chat_id: gid,
+        text: row.message_text,
+        disable_web_page_preview: true,
+      };
+      if (tid) payload.message_thread_id = tid;
+      const r = await tg(env, "sendMessage", payload);
+      const nextAttempts = Number(row.attempts || 0) + 1;
+      if (r && r.ok) {
+        await db(
+          env,
+          "UPDATE app_code_audit_outbox SET status = 'sent', attempts = ?, sent_at = ?, last_error = NULL WHERE id = ?",
+          nextAttempts,
+          nowSec,
+          row.id
+        ).run();
+      } else {
+        const err = String(r?.description || "sendMessage_failed").slice(0, 200);
+        const exhausted = nextAttempts >= APP_CODE_AUDIT_MAX_RETRIES;
+        await db(
+          env,
+          "UPDATE app_code_audit_outbox SET status = ?, attempts = ?, last_error = ?, next_retry_at = ? WHERE id = ?",
+          exhausted ? "failed" : "pending",
+          nextAttempts,
+          err,
+          exhausted ? 0 : nowSec + 30 * nextAttempts,
+          row.id
+        ).run();
+        if (exhausted) {
+          console.error("app_code_audit_failed:", row.id, row.event_type, err);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("app_code_audit_dispatch_error:", String((e && e.message) || e).slice(0, 120));
+  }
+}
+
+async function emitAppCodeAuditEvent(env, { eventKey, eventType, userId, issuedAt = null, title, lines = [], nowSec = Math.floor(Date.now() / 1000) }) {
+  try {
+    const userRef = await auditUserRef(env, userId);
+    const codeRef = issuedAt ? await auditCodeRef(env, userId, issuedAt) : null;
+    const allLines = [
+      `👤 شناسه مستعار کاربر: ${userRef}`,
+      codeRef ? `🔖 مرجع کد: ${codeRef}` : "",
+      ...lines,
+    ];
+    const messageText = formatAppCodeAuditMessage(title, allLines, nowSec);
+    const ins = await db(
+      env,
+      `INSERT OR IGNORE INTO app_code_audit_outbox
+       (event_key, event_type, user_ref, code_ref, message_text, status, attempts, created_at, next_retry_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`,
+      String(eventKey).slice(0, 128),
+      String(eventType).slice(0, 64),
+      userRef,
+      codeRef,
+      messageText,
+      nowSec,
+      nowSec
+    ).run();
+    if (ins.meta?.changes === 1) {
+      await dispatchAppCodeAuditOutbox(env, nowSec);
+    }
+  } catch (e) {
+    console.error("app_code_audit_emit_error:", eventType, String((e && e.message) || e).slice(0, 120));
+  }
+}
+
+async function expireUnusedAppCodes(env, nowSec = Math.floor(Date.now() / 1000)) {
+  try {
+    const { results } = await db(
+      env,
+      "SELECT user_id, issued_at, expires_at, cooldown_until FROM app_verification_codes WHERE status = 'active' AND expires_at <= ? LIMIT 25",
+      nowSec
+    ).all();
+    for (const row of results || []) {
+      const upd = await db(
+        env,
+        "UPDATE app_verification_codes SET status = 'expired' WHERE user_id = ? AND issued_at = ? AND status = 'active' AND expires_at <= ?",
+        row.user_id,
+        row.issued_at,
+        nowSec
+      ).run();
+      if (upd.meta?.changes === 1) {
+        await emitAppCodeAuditEvent(env, {
+          eventKey: `expire:${row.user_id}:${row.issued_at}`,
+          eventType: "code_expired_unused",
+          userId: row.user_id,
+          issuedAt: row.issued_at,
+          title: "انقضای کد تأیید بدون استفاده",
+          lines: ["وضعیت: منقضی‌شده (۳۰۰ ثانیه به پایان رسید)"],
+          nowSec,
+        });
+        await emitAppCodeAuditEvent(env, {
+          eventKey: `cooldown_start:${row.user_id}:${row.issued_at}`,
+          eventType: "cooldown_started",
+          userId: row.user_id,
+          issuedAt: row.issued_at,
+          title: "شروع دوره انتظار ۱۲۰ ثانیه‌ای",
+          lines: [`مدت انتظار: ${APP_CODE_COOLDOWN_SEC} ثانیه`],
+          nowSec,
+        });
+      }
+    }
+  } catch (e) {
+    console.error("expireUnusedAppCodes_error:", String((e && e.message) || e).slice(0, 120));
+  }
+}
+
+async function issueAppVerificationCode(env, from, nowSec = Math.floor(Date.now() / 1000), challenge = null) {
+  const userId = Number(from?.id);
+  if (!Number.isSafeInteger(userId) || userId <= 0) return { ok: false, reason: "invalid_user" };
+  if (await limited(env, `appcode:req:${userId}`, 5, 300)) return { ok: false, reason: "rate_limited" };
+  await touchUser(env, from);
+
+  const prev = await db(env, "SELECT status, issued_at, expires_at, cooldown_until FROM app_verification_codes WHERE user_id = ?", userId).first();
+  if (prev && prev.status === "active" && nowSec >= prev.expires_at) {
+    const expUpd = await db(
+      env,
+      "UPDATE app_verification_codes SET status = 'expired' WHERE user_id = ? AND issued_at = ? AND status = 'active' AND expires_at <= ?",
+      userId,
+      prev.issued_at,
+      nowSec
+    ).run();
+    if (expUpd.meta?.changes === 1) {
+      await emitAppCodeAuditEvent(env, {
+        eventKey: `expire:${userId}:${prev.issued_at}`,
+        eventType: "code_expired_unused",
+        userId,
+        issuedAt: prev.issued_at,
+        title: "انقضای کد تأیید بدون استفاده",
+        lines: ["وضعیت: منقضی‌شده (۳۰۰ ثانیه به پایان رسید)"],
+        nowSec,
+      });
+      await emitAppCodeAuditEvent(env, {
+        eventKey: `cooldown_start:${userId}:${prev.issued_at}`,
+        eventType: "cooldown_started",
+        userId,
+        issuedAt: prev.issued_at,
+        title: "شروع دوره انتظار ۱۲۰ ثانیه‌ای",
+        lines: [`مدت انتظار: ${APP_CODE_COOLDOWN_SEC} ثانیه`],
+        nowSec,
+      });
+    }
+  }
+  if (prev && prev.status !== "consumed" && nowSec >= prev.cooldown_until) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `cooldown_done:${userId}:${prev.issued_at}`,
+      eventType: "cooldown_completed",
+      userId,
+      issuedAt: prev.issued_at,
+      title: "پایان دوره انتظار ۱۲۰ ثانیه‌ای",
+      lines: ["وضعیت: مجاز به درخواست کد جدید"],
+      nowSec,
+    });
+  }
+
+  const challengeId = challenge && challenge.trusted === true && typeof challenge.id === "string" ? challenge.id.slice(0, 128) : null;
+  const intendedUsername = challenge && challenge.trusted === true && typeof challenge.username === "string" ? challenge.username.slice(0, 64) : null;
+
+  const code = generateAppVerificationCode(8);
+  const expiresAt = nowSec + APP_CODE_TTL_SEC;
+  const cooldownUntil = expiresAt + APP_CODE_COOLDOWN_SEC;
+  const codeHmac = await hmacAppCode(env, userId, nowSec, code);
+
+  const res = await db(
+    env,
+    `INSERT INTO app_verification_codes (
+       user_id, code_hmac, challenge_id, intended_username, status,
+       issued_at, expires_at, cooldown_until, consumed_at, failed_attempts, locked_until
+     )
+     SELECT ?, ?, ?, ?, 'active', ?, ?, ?, NULL, 0, 0
+     WHERE NOT EXISTS (SELECT 1 FROM users WHERE user_id = ? AND app_verified = 1)
+     ON CONFLICT(user_id) DO UPDATE SET
+       code_hmac = excluded.code_hmac,
+       challenge_id = excluded.challenge_id,
+       intended_username = excluded.intended_username,
+       status = 'active',
+       issued_at = excluded.issued_at,
+       expires_at = excluded.expires_at,
+       cooldown_until = excluded.cooldown_until,
+       consumed_at = NULL,
+       failed_attempts = 0,
+       locked_until = 0
+     WHERE app_verification_codes.status != 'consumed'
+       AND app_verification_codes.cooldown_until <= ?
+       AND NOT EXISTS (SELECT 1 FROM users WHERE user_id = excluded.user_id AND app_verified = 1)`,
+    userId,
+    codeHmac,
+    challengeId,
+    intendedUsername,
+    nowSec,
+    expiresAt,
+    cooldownUntil,
+    userId,
+    nowSec
+  ).run();
+
+  if (res.meta?.changes === 1) {
+    return { ok: true, code, issuedAt: nowSec, expiresAt, cooldownUntil };
+  }
+
+  const [u, row] = await Promise.all([
+    db(env, "SELECT app_verified FROM users WHERE user_id = ?", userId).first(),
+    db(env, "SELECT status, issued_at, expires_at, cooldown_until FROM app_verification_codes WHERE user_id = ?", userId).first(),
+  ]);
+  if (u?.app_verified === 1 || row?.status === "consumed") {
+    return { ok: false, reason: "already_verified", issuedAt: row?.issued_at || null };
+  }
+  if (row && nowSec < row.expires_at) {
+    return { ok: false, reason: "active_exists", remainingSec: row.expires_at - nowSec, issuedAt: row.issued_at };
+  }
+  if (row && nowSec >= row.expires_at && nowSec < row.cooldown_until) {
+    return { ok: false, reason: "cooldown", remainingSec: row.cooldown_until - nowSec, issuedAt: row.issued_at };
+  }
+  return { ok: false, reason: "unavailable" };
+}
+
+async function verifyAppVerificationCode(env, userId, candidateCode, nowSec = Math.floor(Date.now() / 1000)) {
+  const uid = Number(userId);
+  if (!Number.isSafeInteger(uid) || uid <= 0) return { ok: false, reason: "invalid_user" };
+  if (await limited(env, `appcode:try:${uid}`, APP_CODE_MAX_ATTEMPTS, 300)) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_rl:${uid}:${Math.floor(nowSec / 10)}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      title: "رد ارسال کد تأیید (محدودیت نرخ)",
+      lines: ["دلیل: تعداد تلاش بیش از حد مجاز"],
+      nowSec,
+    });
+    return { ok: false, reason: "rate_limited" };
+  }
+
+  const row = await db(env, "SELECT * FROM app_verification_codes WHERE user_id = ?", uid).first();
+  if (!row) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_nf:${uid}:${nowSec}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      title: "رد ارسال کد تأیید (کد یافت نشد)",
+      lines: ["دلیل: کدی برای این حساب صادر نشده است"],
+      nowSec,
+    });
+    return { ok: false, reason: "not_found" };
+  }
+  if (row.status === "consumed") {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_used:${uid}:${row.issued_at}:${nowSec}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      issuedAt: row.issued_at,
+      title: "رد ارسال کد تأیید (کد قبلاً مصرف شده)",
+      lines: ["دلیل: تلاش برای استفاده مجدد از کد مصرف‌شده"],
+      nowSec,
+    });
+    return { ok: false, reason: "already_consumed" };
+  }
+  if (nowSec >= row.expires_at) {
+    const expUpd = await db(
+      env,
+      "UPDATE app_verification_codes SET status = 'expired' WHERE user_id = ? AND status = 'active' AND expires_at <= ?",
+      uid,
+      nowSec
+    ).run();
+    if (expUpd.meta?.changes === 1) {
+      await emitAppCodeAuditEvent(env, {
+        eventKey: `expire:${uid}:${row.issued_at}`,
+        eventType: "code_expired_unused",
+        userId: uid,
+        issuedAt: row.issued_at,
+        title: "انقضای کد تأیید بدون استفاده",
+        lines: ["وضعیت: منقضی‌شده (۳۰۰ ثانیه به پایان رسید)"],
+        nowSec,
+      });
+      await emitAppCodeAuditEvent(env, {
+        eventKey: `cooldown_start:${uid}:${row.issued_at}`,
+        eventType: "cooldown_started",
+        userId: uid,
+        issuedAt: row.issued_at,
+        title: "شروع دوره انتظار ۱۲۰ ثانیه‌ای",
+        lines: [`مدت انتظار: ${APP_CODE_COOLDOWN_SEC} ثانیه`],
+        nowSec,
+      });
+    }
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_exp:${uid}:${row.issued_at}:${nowSec}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      issuedAt: row.issued_at,
+      title: "رد ارسال کد تأیید (منقضی‌شده)",
+      lines: ["دلیل: کد منقضی شده است"],
+      nowSec,
+    });
+    return { ok: false, reason: "expired" };
+  }
+  if (row.failed_attempts >= APP_CODE_MAX_ATTEMPTS || nowSec < row.locked_until) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_lock:${uid}:${row.issued_at}:${nowSec}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      issuedAt: row.issued_at,
+      title: "رد ارسال کد تأیید (قفل امنیتی)",
+      lines: ["دلیل: سقف تلاش ناموفق تکمیل شده است"],
+      nowSec,
+    });
+    return { ok: false, reason: "attempts_exceeded" };
+  }
+
+  const expectedHmac = await hmacAppCode(env, uid, row.issued_at, String(candidateCode || "").trim());
+  if (!safeEqual(expectedHmac, row.code_hmac)) {
+    await db(
+      env,
+      `UPDATE app_verification_codes
+       SET failed_attempts = failed_attempts + 1,
+           locked_until = CASE WHEN failed_attempts + 1 >= ? THEN expires_at ELSE locked_until END
+       WHERE user_id = ? AND status = 'active'`,
+      APP_CODE_MAX_ATTEMPTS,
+      uid
+    ).run();
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `submit_bad:${uid}:${row.issued_at}:${Number(row.failed_attempts || 0) + 1}`,
+      eventType: "code_submit_failed",
+      userId: uid,
+      issuedAt: row.issued_at,
+      title: "رد ارسال کد تأیید (کد نامعتبر)",
+      lines: [`تلاش ناموفق: ${Number(row.failed_attempts || 0) + 1} از ${APP_CODE_MAX_ATTEMPTS}`],
+      nowSec,
+    });
+    return { ok: false, reason: "invalid_code" };
+  }
+
+  const res = await db(
+    env,
+    `UPDATE app_verification_codes
+     SET status = 'consumed', consumed_at = ?
+     WHERE user_id = ? AND status = 'active' AND expires_at > ? AND code_hmac = ? AND failed_attempts < ?`,
+    nowSec,
+    uid,
+    nowSec,
+    row.code_hmac,
+    APP_CODE_MAX_ATTEMPTS
+  ).run();
+  if (res.meta?.changes !== 1) return { ok: false, reason: "consume_failed" };
+  await db(env, "UPDATE users SET app_verified = 1 WHERE user_id = ?", uid).run();
+  await emitAppCodeAuditEvent(env, {
+    eventKey: `consumed:${uid}:${row.issued_at}`,
+    eventType: "code_consumed",
+    userId: uid,
+    issuedAt: row.issued_at,
+    title: "تأیید و مصرف موفق کد برنامه",
+    lines: ["وضعیت: مصرف یک‌بارمصرف با تأیید بک‌اند ثبت شد"],
+    nowSec,
+  });
+  return { ok: true, userId: uid, consumedAt: nowSec };
+}
+
+async function handleAppCodeRequest(env, cb) {
+  const id = cb.from.id;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const reqKey = cb.id ? `cb:${cb.id}` : `t:${nowSec}`;
+
+  if (cb.message?.chat?.type && cb.message.chat.type !== "private") {
+    return answer(env, cb, "این عملیات فقط در گفتگوی خصوصی با ربات انجام می‌شود.", true);
+  }
+
+  await emitAppCodeAuditEvent(env, {
+    eventKey: `req:${id}:${reqKey}`,
+    eventType: "code_requested",
+    userId: id,
+    title: "درخواست کد تأیید موقت برنامه",
+    lines: ["وضعیت: درخواست دریافت شد"],
+    nowSec,
+  });
+
+  const m = await checkChannelMembership(env, id);
+  if (!m.ok) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `err_mem:${id}:${reqKey}`,
+      eventType: "operation_error",
+      userId: id,
+      title: "خطای API در بررسی عضویت برای کد برنامه",
+      lines: [`جزئیات: ${m.reason || "api_error"}`],
+      nowSec,
+    });
+    return answer(env, cb, "خطا در بررسی عضویت. لطفاً چند لحظه دیگر دوباره تلاش کنید.", true);
+  }
+  if (!m.member) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `mem_block:${id}:${reqKey}`,
+      eventType: "membership_blocked",
+      userId: id,
+      title: "مسدودسازی درخواست کد به‌دلیل عدم عضویت در کانال",
+      lines: ["وضعیت: کاربر عضو کانال رسمی نیست"],
+      nowSec,
+    });
+    await answer(env, cb, "برای ادامه باید عضو کانال رسمی باشید.", true);
+    return send(env, id, gateRequiredText(env), { reply_markup: channelGateKeyboard(env) });
+  }
+
+  let r;
+  try {
+    r = await issueAppVerificationCode(env, cb.from, nowSec);
+  } catch (e) {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `err_issue:${id}:${reqKey}`,
+      eventType: "operation_error",
+      userId: id,
+      title: "خطای ذخیره‌سازی یا پردازش در صدور کد",
+      lines: [`جزئیات: ${String((e && e.message) || e).slice(0, 80)}`],
+      nowSec,
+    });
+    return answer(env, cb, "خطای داخلی رخ داد. لطفاً کمی بعد دوباره تلاش کنید.", true);
+  }
+
+  if (r.ok) {
+    const sent = await sendHtml(
+      env,
+      id,
+      "🔐 <b>کد تأیید موقت برنامه</b>\n\n" +
+        `<code>${esc(r.code)}</code>\n\n` +
+        "👆 برای کپی کردن کد، روی آن ضربه بزنید.\n" +
+        "⏳ اعتبار این کد دقیقاً <b>۵ دقیقه (۳۰۰ ثانیه)</b> است.\n" +
+        "⚠️ این کد یک‌بارمصرف است؛ آن را در اختیار دیگران قرار ندهید."
+    );
+    if (sent && sent.ok) {
+      await emitAppCodeAuditEvent(env, {
+        eventKey: `delivered:${id}:${r.issuedAt}`,
+        eventType: "code_issued_delivered",
+        userId: id,
+        issuedAt: r.issuedAt,
+        title: "صدور و ارسال خصوصی کد تأیید",
+        lines: [`اعتبار: ${APP_CODE_TTL_SEC} ثانیه (تا ${formatAuditTimestamp(r.expiresAt)})`],
+        nowSec,
+      });
+      return answer(env, cb, "کد تأیید موقت صادر شد.");
+    }
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `deliv_fail:${id}:${r.issuedAt}`,
+      eventType: "code_delivery_failed",
+      userId: id,
+      issuedAt: r.issuedAt,
+      title: "خطا در ارسال خصوصی کد تأیید به کاربر",
+      lines: [`خطای تلگرام: ${sent?.description || "send_failed"}`],
+      nowSec,
+    });
+    return answer(env, cb, "ارسال پیام خصوصی ناموفق بود. لطفاً دوباره تلاش کنید.", true);
+  }
+
+  if (r.reason === "active_exists") {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `rej_active:${id}:${reqKey}`,
+      eventType: "code_rejected_active",
+      userId: id,
+      issuedAt: r.issuedAt,
+      title: "رد درخواست کد (کد فعال موجود است)",
+      lines: [`زمان باقی‌مانده تا انقضا: ${r.remainingSec} ثانیه`],
+      nowSec,
+    });
+    return answer(env, cb, `کد قبلی شما هنوز تا ${r.remainingSec} ثانیه دیگر معتبر است.`, true);
+  }
+  if (r.reason === "cooldown") {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `rej_cool:${id}:${reqKey}`,
+      eventType: "code_rejected_cooldown",
+      userId: id,
+      issuedAt: r.issuedAt,
+      title: "رد درخواست کد (در دوره انتظار)",
+      lines: [`زمان باقی‌مانده دوره انتظار: ${r.remainingSec} ثانیه`],
+      nowSec,
+    });
+    return answer(env, cb, `کد قبلی منقضی شده است. لطفاً ${r.remainingSec} ثانیه صبر کنید.`, true);
+  }
+  if (r.reason === "already_verified") {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `rej_ver:${id}:${reqKey}`,
+      eventType: "code_rejected_verified",
+      userId: id,
+      issuedAt: r.issuedAt,
+      title: "رد درخواست کد (حساب قبلاً تأیید شده)",
+      lines: ["وضعیت: این حساب تلگرام قبلاً تأیید شده است"],
+      nowSec,
+    });
+    return answer(env, cb, "این حساب تلگرام قبلاً تأیید شده است و امکان دریافت کد جدید وجود ندارد.", true);
+  }
+  if (r.reason === "rate_limited") {
+    await emitAppCodeAuditEvent(env, {
+      eventKey: `rej_rl:${id}:${reqKey}`,
+      eventType: "code_rejected_rate_limit",
+      userId: id,
+      title: "رد درخواست کد (محدودیت نرخ درخواست)",
+      lines: ["وضعیت: تعداد درخواست‌ها بیش از حد مجاز"],
+      nowSec,
+    });
+    return answer(env, cb, "تعداد درخواست‌ها زیاد است. لطفاً کمی بعد دوباره تلاش کنید.", true);
+  }
+  await emitAppCodeAuditEvent(env, {
+    eventKey: `err_unavail:${id}:${reqKey}`,
+    eventType: "operation_error",
+    userId: id,
+    title: "عدم امکان صدور کد تأیید",
+    lines: [`دلیل: ${r.reason || "unavailable"}`],
+    nowSec,
+  });
+  return answer(env, cb, "در حال حاضر امکان صدور کد وجود ندارد.", true);
 }
 
 const USER_HELP =
@@ -2191,6 +2982,15 @@ async function userFromInitData(header, env) {
 
 async function handleUpdate(u, env) {
   await ensureSchema(env);
+  if (Number.isSafeInteger(u?.update_id)) {
+    const dedup = await db(
+      env,
+      "INSERT OR IGNORE INTO processed_updates (update_id, created_at) VALUES (?, ?)",
+      u.update_id,
+      Math.floor(Date.now() / 1000)
+    ).run();
+    if (!dedup.meta?.changes) return;
+  }
   const from = u.callback_query?.from || u.message?.from;
   if (!from || from.is_bot) return;
   const bl = await db(env, "SELECT banned FROM users WHERE user_id = ?", from.id).first();
@@ -2233,8 +3033,11 @@ async function onText(m, env) {
       await trackReferral(env, m.from, args[0]);
     }
     await touchUser(env, m.from);
+    if (!(await requireChannelMember(env, id))) return;
     return sendStart(env, id);
   }
+
+  if (!admin && !(await requireChannelMember(env, id))) return;
 
   if (cmd === "/cancel") {
     await clearState(env, id);
@@ -2579,6 +3382,7 @@ async function autoDeliver(env, oid) {
 // مسیر قدیمی (sendData)
 async function onOrder(m, env) {
   const id = m.from.id;
+  if (!isAdmin(env, id) && !(await requireChannelMember(env, id))) return;
   let data;
   try { data = JSON.parse(String(m.web_app_data.data).slice(0, 2000)); } catch { return send(env, id, "اطلاعات سفارش معتبر نیست."); }
   const r = await createOrder(env, m.from, data && data.plan_id);
@@ -2587,6 +3391,7 @@ async function onOrder(m, env) {
 
 async function onReceipt(m, env) {
   const id = m.from.id;
+  if (!isAdmin(env, id) && !(await requireChannelMember(env, id))) return;
   const file = m.photo
     ? m.photo[m.photo.length - 1]
     : m.document?.mime_type?.startsWith("image/") ? m.document : null;
@@ -2850,7 +3655,14 @@ async function onCallback(cb, env) {
   const id = cb.from.id;
   const data = String(cb.data || "").slice(0, 64);
   if (!cb.message) return answer(env, cb);
-  if (/^(menu|cat|buy|order|my|rc|wallet|cp|sv|tk|crypto|cc):/.test(data)) return onMenuCallback(cb, env, data);
+  if (data === "gate:check") return onGateCheck(cb, env);
+  if (data === "menu:appcode") return handleAppCodeRequest(env, cb);
+  if (/^(menu|cat|buy|order|my|rc|wallet|cp|sv|tk|crypto|cc):/.test(data)) {
+    if (data !== "menu:admin" && !isAdmin(env, id)) {
+      if (!(await requireChannelMember(env, id, cb))) return;
+    }
+    return onMenuCallback(cb, env, data);
+  }
   if (data.startsWith("ua:")) return userPanelCb(cb, env, data);
   if (data.startsWith("sa:")) return superCallback(cb, env, data);
   if (!isAdmin(env, id)) return answer(env, cb, "دسترسی نداری.", true);
@@ -3340,6 +4152,7 @@ async function onContact(m, env) {
   const id = m.from.id;
   const c = m.contact;
   const admin = isAdmin(env, id);
+  if (!admin && !(await requireChannelMember(env, id))) return;
   if (!c || Number(c.user_id) !== id) {
     return send(env, id, "فقط شماره‌ی خودت را با دکمه‌ی «📱 ارسال شماره» بفرست.", { reply_markup: { remove_keyboard: true } });
   }

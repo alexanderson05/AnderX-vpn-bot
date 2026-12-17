@@ -1,6 +1,6 @@
 {
   "name": "anderx-vpn-bot",
-  "version": "2.3.2",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "description": "Telegram VPN-service bot and Mini App for Cloudflare Workers and D1",

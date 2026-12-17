@@ -46,7 +46,7 @@ test("migrated Worker serves both interfaces and enforces authentication", async
   assert.match(await health.text(), /AnderX vpn-bot/);
 
   const app = await worker.fetch("/app");
-  assert.equal(app.headers.get("X-AnderX-Version"), "2.3.2");
+  assert.equal(app.headers.get("X-AnderX-Version"), "3.0.0");
   const appHtml = await app.text();
   assert.match(appHtml, /const API = location\.origin;/);
   assert.match(appHtml, /telegram-web-app\.js/);
