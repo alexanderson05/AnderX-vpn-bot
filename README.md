@@ -8,11 +8,11 @@
 
 ## راهنمای فارسی
 
-**AnderX vpn-bot** نسخهٔ ۲٫۳٫۲ یک ربات تلگرام و مینی‌اپ برای مدیریت عرضهٔ سرویس‌های VPN است. هدف آن مدیریت فروش و تحویل اشتراک، پشتیبانی و پیگیری سفارش در یک Worker است. برای عرضهٔ سرویس به لینک‌های آماده در انبار یا یک پنل PasarGuard تحت اختیار خود نیاز دارید. ربات سرور VPN را نصب نمی‌کند.
+**AnderX vpn-bot** نسخهٔ ۳٫۰٫۰ یک ربات تلگرام و مینی‌اپ برای مدیریت عرضهٔ سرویس‌های VPN است. هدف آن مدیریت فروش و تحویل اشتراک، پشتیبانی و پیگیری سفارش در یک Worker است. برای عرضهٔ سرویس به لینک‌های آماده در انبار یا یک پنل PasarGuard تحت اختیار خود نیاز دارید. ربات سرور VPN را نصب نمی‌کند.
 
 ### امکانات و معماری
 
-- ربات تلگرام کاتالوگ و سفارش‌ها، دریافت رسید، سرویس‌های من، کیف پول، کد تخفیف، دعوت دوستان، تست رایگان و تیکت پشتیبانی را ارائه می‌کند. مدیران از فرمان‌های نقش‌محور و ارسال همگانی دسته‌ای استفاده می‌کنند.
+- ربات تلگرام کاتالوگ و سفارش‌ها، دریافت رسید، سرویس‌های من، کیف پول، کد تخفیف، دعوت دوستان، تست رایگان، تیکت پشتیبانی، قفل اختیاری عضویت در کانال رسمی و صدور کد تأیید موقت برنامه (با اعتبار ۳۰۰ ثانیه، دورهٔ انتظار ۱۲۰ ثانیه و ذخیرهٔ امن HMAC-SHA256) را ارائه می‌کند. مدیران از فرمان‌های نقش‌محور و ارسال همگانی دسته‌ای استفاده می‌کنند.
 - مینی‌اپ در `/app` باز می‌شود. کاربر از داخل تلگرام کاتالوگ، پرداخت، سرویس‌ها، کیف پول، دعوت، تست و تیکت‌ها را می‌بیند. ابزارهای مدیریتی داخل مینی‌اپ بر اساس نقش فعال می‌شوند.
 - پنل وب `/admin` برای مدیران دارای رمز مستقل است و سفارش، کاربر، بسته، انبار، تخفیف، پشتیبانی، تنظیمات و پنل تحویل را مدیریت می‌کند.
 - Cloudflare Workers کد JavaScript و صفحات HTML/CSS/JavaScript را اجرا یا ارائه می‌کند. D1 با اتصال `DB` نگه‌دارندهٔ وضعیت است. تلگرام رویدادها را به `POST /webhook` می‌فرستد. زمان‌بند پیش‌فرض هر ساعت سفارش‌های منقضی را پاک‌سازی و ارسال‌های همگانی در جریان را ادامه می‌دهد.
@@ -86,6 +86,9 @@ cp .dev.vars.example .dev.vars
 | `ALLOWED_ORIGINS` | متغیر عادی اختیاری | مبدأهای اضافی CORS به‌صورت جداشده با کاما. پیش‌فرض خالی است. |
 | `BROADCAST_CHUNK` | متغیر عادی اختیاری | اندازهٔ دستهٔ ارسال از ۱ تا ۵۰۰۰. پیش‌فرض ۳۵ است. ظرفیت واقعی به سهمیهٔ Worker و تلگرام محدود است. |
 | `CLOUDFLARE_ACCOUNT_ID` و `CLOUDFLARE_API_TOKEN` | تنظیمات اختیاری CLI | شناسهٔ حساب خود و، برای CI بدون OAuth، توکن محدود حساب خود. جزء تنظیمات ربات نیستند. |
+| `EXPECTED_BOT_ID` | متغیر اختیاری | شناسهٔ عددی مورد انتظار ربات برای راستی‌آزمایی `getMe` در قفل عضویت. |
+| `OFFICIAL_CHANNEL_ID`، `OFFICIAL_CHANNEL_USERNAME`، `OFFICIAL_CHANNEL_URL` | متغیرهای اختیاری برای قفل عضویت کانال | شناسهٔ عددی، نام کاربری و نشانی کانال رسمی. در صورت تنظیم، عضویت پیش از `/start` و عملیات حساس بررسی می‌شود. |
+| `AUDIT_GROUP_ID` و `AUDIT_TOPIC_ID` | متغیرهای اختیاری برای اعلان ممیزی کد برنامه | شناسهٔ گروه خصوصی و شمارهٔ تاپیک برای ارسال اعلان‌های ممیزی بدون افشای کد یا شناسهٔ کاربر. |
 
 متغیرهای عادی Worker را در `vars` فایل خصوصی `wrangler.jsonc` قرار دهید. Secretها را در محیط Cloudflare به‌عنوان اتصال رمزگذاری‌شده ثبت کنید. در توسعهٔ محلی، مقادیر نمونهٔ `.dev.vars` را فقط با داده‌های آزمایشی عوض کنید. فایل خصوصی `.env` برای تنظیمات CLI است. این سه فایل خصوصی در Git نادیده گرفته می‌شوند.
 
@@ -163,7 +166,7 @@ npx wrangler secret list
 
 <div dir="rtl" lang="fa">
 
-۴. همین Worker را برای ثبت وب‌هوک، فرمان‌ها و دکمهٔ منوی مینی‌اپ فراخوانی کنید. مسیر `GET /setup` در نسخهٔ ۲٫۳٫۲ مقدار `WEBHOOK_SECRET` را از پارامتر `key` می‌خواند. دستور زیر مقدار را بدون نمایش می‌گیرد. قالب Wrangler رشتهٔ پرس‌وجو را از لاگ‌ها و ردگیری‌های Worker حذف می‌کند. نشانی کامل درخواست را در مرورگر، گزارش‌ها یا پیام‌ها ثبت نکنید. ربات فقط رویدادهای پیام و callback را ثبت می‌کند. برای افزودن مینی‌اپ اصلی به نمایهٔ ربات به‌صورت اختیاری در BotFather همان نشانی `/app` را وارد کنید. ثبت مجدد روی همان ربات، مقصد وب‌هوک آن را به این نصب تغییر می‌دهد.
+۴. همین Worker را برای ثبت وب‌هوک، فرمان‌ها و دکمهٔ منوی مینی‌اپ فراخوانی کنید. مسیر `GET /setup` در نسخهٔ ۳٫۰٫۰ مقدار `WEBHOOK_SECRET` را از پارامتر `key` می‌خواند. دستور زیر مقدار را بدون نمایش می‌گیرد. قالب Wrangler رشتهٔ پرس‌وجو را از لاگ‌ها و ردگیری‌های Worker حذف می‌کند. نشانی کامل درخواست را در مرورگر، گزارش‌ها یا پیام‌ها ثبت نکنید. ربات فقط رویدادهای پیام و callback را ثبت می‌کند. برای افزودن مینی‌اپ اصلی به نمایهٔ ربات به‌صورت اختیاری در BotFather همان نشانی `/app` را وارد کنید. ثبت مجدد روی همان ربات، مقصد وب‌هوک آن را به این نصب تغییر می‌دهد.
 
 </div>
 
@@ -206,11 +209,11 @@ curl -fsS "$BASE_URL/api/catalog"
 
 ## English guide
 
-**AnderX vpn-bot** version 2.3.2 is a Telegram bot and Mini App for operating a VPN-service catalog. The project handles subscription sales, delivery, support, and order tracking in one Worker. Supply your own stock links or a PasarGuard panel that you operate. The application does not install VPN servers.
+**AnderX vpn-bot** version 3.0.0 is a Telegram bot and Mini App for operating a VPN-service catalog. The project handles subscription sales, delivery, support, and order tracking in one Worker. Supply your own stock links or a PasarGuard panel that you operate. The application does not install VPN servers.
 
 ### Features and architecture
 
-- The Telegram bot provides the catalog, orders, receipts, service history, an internal wallet, coupon codes, referrals, free trials, and support tickets. Staff can use role-based commands and resumable batched broadcasts.
+- The Telegram bot provides the catalog, orders, receipts, service history, an internal wallet, coupon codes, referrals, free trials, support tickets, an optional mandatory channel membership gate, and temporary app verification codes (CSPRNG + HMAC-SHA256, 300s expiry, 120s cooldown, atomic D1 enforcement, and a durable privacy-preserving audit outbox). Staff can use role-based commands and resumable batched broadcasts.
 - The Mini App at `/app` provides the catalog, checkout, services, wallet, referrals, trials, and tickets inside Telegram. Staff tools appear according to the user’s role.
 - The password-protected web console at `/admin` manages orders, users, plans, stock, discounts, support, settings, and delivery panels.
 - Cloudflare Workers runs the JavaScript handler and serves the HTML/CSS/JavaScript interfaces. D1 persists state through the `DB` binding. Telegram sends events to `POST /webhook`. The default hourly cron expires old orders and advances active broadcasts.
@@ -280,6 +283,9 @@ Send `/newbot` to [BotFather](https://t.me/BotFather), choose a display name and
 | `ALLOWED_ORIGINS` | Optional plaintext variable | Comma-separated extra CORS origins. Defaults to empty. |
 | `BROADCAST_CHUNK` | Optional plaintext variable | Batch size from 1 to 5000, default 35. Cloudflare and Telegram quotas limit actual throughput. |
 | `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` | Optional CLI settings | Your own account ID and a scoped token for CI if you use token authentication. They are outside the bot’s runtime configuration. |
+| `EXPECTED_BOT_ID` | Optional plaintext variable | Expected numeric bot ID verified via `getMe` during channel gate checks. |
+| `OFFICIAL_CHANNEL_ID`, `OFFICIAL_CHANNEL_USERNAME`, `OFFICIAL_CHANNEL_URL` | Optional plaintext variables | Numeric channel ID, username, and invite URL to enforce mandatory channel membership on `/start` and protected actions. |
+| `AUDIT_GROUP_ID`, `AUDIT_TOPIC_ID` | Optional plaintext variables | Private group ID and topic thread ID for pseudonymous app-verification audit notifications (`#کد_برنامه`). |
 
 Store ordinary variables in `vars` in your private `wrangler.jsonc`. Cloudflare Worker secrets are encrypted bindings. For local development, replace values in `.dev.vars` with test-only values. Private `.env` is for CLI settings. Git ignores all three local files.
 
@@ -341,7 +347,7 @@ Open `/admin` in a local browser. A fresh catalog returns starter categories and
    # npx wrangler secret put ADMIN_PASSWORD
    ```
 
-4. Version 2.3.2 uses `GET /setup` with `WEBHOOK_SECRET` in the `key` query parameter. The command below reads the value without echoing it. The Wrangler template removes query strings from Worker logs and traces. Keep the full request URL out of browser history, logs, and messages. This registers the webhook, bot commands, and Mini App menu button. The webhook accepts Telegram message and callback updates. You can also enable the primary Mini App on the bot’s profile through BotFather using the same `/app` URL. Running setup for a bot that already uses another webhook changes its destination to this installation.
+4. Version 3.0.0 uses `GET /setup` with `WEBHOOK_SECRET` in the `key` query parameter. The command below reads the value without echoing it. The Wrangler template removes query strings from Worker logs and traces. Keep the full request URL out of browser history, logs, and messages. This registers the webhook, bot commands, and Mini App menu button. The webhook accepts Telegram message and callback updates. You can also enable the primary Mini App on the bot’s profile through BotFather using the same `/app` URL. Running setup for a bot that already uses another webhook changes its destination to this installation.
 
    ```bash
    BASE_URL='https://your-worker.example.org'
