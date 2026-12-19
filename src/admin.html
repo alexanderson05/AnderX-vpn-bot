@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="anderx-version" content="2.3.2">
+<meta name="anderx-version" content="3.0.6">
 <meta name="theme-color" content="#04030c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -216,7 +216,7 @@ input:focus,select:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3p
     </div>
     <button class="go" id="go" type="submit"><span id="gt">ورود</span><span class="door" aria-hidden="true"><span class="leaf"></span></span></button>
     <p class="lerr" id="lerr" role="alert"></p>
-    <p class="ver muted small">AnderX vpn-bot v2.3.2</p>
+    <p class="ver muted small">AnderX vpn-bot v3.0.6</p>
   </form>
 </section>
 
@@ -224,7 +224,7 @@ input:focus,select:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3p
   <aside class="side">
     <div class="brand">
       <span class="mark mark-text" aria-hidden="true">AX</span>
-      <div><b>AnderX vpn-bot</b><small>پنل مدیریت · v2.3.2</small></div>
+      <div><b>AnderX vpn-bot</b><small>پنل مدیریت · v3.0.6</small></div>
     </div>
     <nav id="nav" aria-label="بخش‌های پنل"></nav>
     <button class="btn out" id="logout"></button>
@@ -459,13 +459,16 @@ function planRow(p){
   return h("div",{class:"pl"},h("div",null,h("b",null,planName(p)),h("span",{class:"muted small"},(p.delivery==="panel"?"🔌 پنل · ":p.delivery==="both"?"🔀 پنل+انبار · ":"📦 انبار · ")+T(p.price)+(p.unlimited?(p.days?"، "+T(Math.round(p.price/p.days))+" برای هر روز":""):"، "+T(Math.round(p.price/p.gb))+" برای هر گیگ"))),
     tg("best",p.is_best,"🔥 پرفروش"),tg("popular",p.is_popular,"⭐ محبوب"),
     btn("","edit","ویرایش",()=>editPlan(p)),btn("bad","x","حذف",safe(async()=>{if(await confirmBox("بسته #"+p.id+" حذف شود؟ سفارش‌های قبلی تغییری نمی‌کنند.","حذف",true)){await api("plan",{action:"delete",id:p.id});toast("حذف شد.");render()}})),sw)}
-const planName=p=>(p.unlimited?"نامحدود":fa(p.gb)+" گیگ")+(p.days?" · "+fa(p.days)+" روزه":" · بدون محدودیت زمانی");
+const planName=p=>(p.unlimited?("نامحدود"+(p.fair_gb?" (سقف منصفانه "+fa(p.fair_gb)+" گیگ)":"")):fa(p.gb)+" گیگ")+(p.days?" · "+fa(p.days)+" روزه":" · بدون محدودیت زمانی");
 async function planFields(p){
   const gb=h("input",{inputmode:"numeric",placeholder:"مثلاً 50","aria-label":"حجم",value:p&&!p.unlimited?String(p.gb):""});
+  const fairGb=h("input",{inputmode:"numeric",placeholder:"اختیاری، مثلاً 100","aria-label":"سقف مصرف منصفانه (گیگ)",value:p&&p.unlimited&&p.fair_gb?String(p.fair_gb):""});
   const days=h("input",{inputmode:"numeric",placeholder:"خالی = بدون محدودیت زمانی","aria-label":"مدت اعتبار به روز",value:p&&p.days?String(p.days):""});
   const price=h("input",{inputmode:"numeric",placeholder:"مثلاً 150000","aria-label":"قیمت",value:p?String(p.price):""});
   const unl=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!(p&&p.unlimited)),"aria-label":"ترافیک نامحدود"});
-  const sync=()=>{const on=unl.getAttribute("aria-checked")==="true";gb.disabled=on;if(on)gb.value=""};
+  const gbField=h("div",{class:"field"},h("label",null,"حجم (گیگ)"),gb);
+  const fairField=h("div",{class:"field"},h("label",null,"سقف مصرف منصفانه (گیگ، اختیاری)"),fairGb);
+  const sync=()=>{const on=unl.getAttribute("aria-checked")==="true";gb.disabled=on;if(on)gb.value="";gbField.classList.toggle("hidden",on);fairField.classList.toggle("hidden",!on);if(!on)fairGb.value=""};
   unl.addEventListener("click",()=>{unl.setAttribute("aria-checked",String(unl.getAttribute("aria-checked")!=="true"));sync()});sync();
   const presets=h("div",{class:"pre"},[[7,"۷ روز"],[30,"۳۰ روز"],[60,"۶۰ روز"],[90,"۹۰ روز"],[0,"بدون زمان"]].map(([d,l])=>btn("sm","",l,()=>{days.value=d?String(d):""})));
   const pgArr=s=>{try{const a=JSON.parse(s||"[]");return Array.isArray(a)?a.map(Number).filter(Number.isInteger):[]}catch(e){return[]}};
@@ -497,12 +500,13 @@ async function planFields(p){
   if(hasPanel())loadGroups();
   const nodes=[
     h("div",{class:"field"},h("label",null,"ترافیک نامحدود"),unl),
-    h("div",{class:"field"},h("label",null,"حجم (گیگ)"),gb),
+    gbField,
+    fairField,
     h("div",{class:"field"},h("label",null,"مدت اعتبار (روز)"),days,presets),
     h("div",{class:"field"},h("label",null,"قیمت (تومان)"),price),
     h("div",{class:"field"},h("label",null,"منبع تحویل"),dlv,h("p",{class:"muted small"},"در حالت «هر دو»، اگر ساخت کاربر در پنل شکست بخورد، به تو خبر داده می‌شود و خودت تصمیم می‌گیری از مخزن بدهی یا لینک دستی.")),
     panelBox];
-  const val=()=>{const isP=hasPanel();return{gb:gb.value,days:days.value,price:price.value,unlimited:unl.getAttribute("aria-checked")==="true",delivery:dlv.value,panel_id:isP?psel.value:"",panel_groups:isP?gboxes.filter(x=>x.cb.checked).map(x=>Number(x.cb.value)):[]}};
+  const val=()=>{const isP=hasPanel(),isU=unl.getAttribute("aria-checked")==="true";return{gb:gb.value,fair_gb:isU?fairGb.value:"",days:days.value,price:price.value,unlimited:isU,delivery:dlv.value,panel_id:isP?psel.value:"",panel_groups:isP?gboxes.filter(x=>x.cb.checked).map(x=>Number(x.cb.value)):[]}};
   return{nodes,val}}
 async function editPlan(p){
   const pf=await planFields(p);
@@ -580,21 +584,32 @@ function editPanel(p){
     {text:"ذخیره",cls:"pri",run:async()=>{await api("panels",{action:"edit",id:p.id,name:nm.value,url:url.value,username:us.value,password:pw.value});toast("ذخیره شد.");render()}},{text:"انصراف",close:true}])}
 /* discount codes */
 async function vDisc(){
-  const j=await api("coupons");
+  const [j,pr]=await Promise.all([api("coupons"),api("plans")]);
+  const cats=Object.fromEntries(pr.categories.map(c=>[c.key,c]));
+  const plab=p=>((cats[p.category]||{name:p.category}).name)+" · "+planName(p)+(p.active?"":" (مخفی)");
+  const pById=Object.fromEntries(pr.items.map(p=>[p.id,p]));
+  const planOpts=()=>[h("option",{value:""},"همه‌ی بسته‌ها (عمومی)"),...pr.items.map(p=>h("option",{value:String(p.id)},plab(p)+" (#"+p.id+")"))];
   const code=h("input",{class:"mono",placeholder:"خالی = ساخت خودکار","aria-label":"کد",maxlength:"20"});
   const kind=h("select",{"aria-label":"نوع"},h("option",{value:"percent"},"درصدی"),h("option",{value:"fixed"},"مبلغ ثابت (تومان)"));
-  const val=h("input",{inputmode:"numeric",placeholder:"مثلاً 20 یا 15000","aria-label":"مقدار"});
+  const val=h("input",{inputmode:"decimal",placeholder:"مثلاً 20، 67.20 یا 15000","aria-label":"مقدار"});
   const max=h("input",{inputmode:"numeric",placeholder:"خالی = نامحدود","aria-label":"تعداد کل استفاده"});
+  const mpu=h("input",{inputmode:"numeric",placeholder:"خالی = ۱ بار (۰ = نامحدود)","aria-label":"محدودیت هر اکانت"});
   const days=h("input",{inputmode:"numeric",placeholder:"خالی = بدون انقضا","aria-label":"اعتبار به روز"});
-  const add=btn("pri","plus","ساخت کد",safe(async()=>{const r=await api("coupon",{action:"add",code:code.value,kind:kind.value,value:val.value,max_uses:max.value,days:days.value});toast("کد "+r.code+" ساخته شد.");render()}));
+  const planSel=h("select",{"aria-label":"مخصوص بسته"},planOpts());
+  const add=btn("pri","plus","ساخت کد",safe(async()=>{const r=await api("coupon",{action:"add",code:code.value,kind:kind.value,value:val.value,max_uses:max.value,max_per_user:mpu.value,days:days.value,plan_id:planSel.value});toast("کد "+r.code+" ساخته شد.");render()}));
   const form=h("div",{class:"card item"},h("b",null,"ساخت کد تخفیف"),
-    h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"کد (انگلیسی)"),code),h("div",{class:"field"},h("label",null,"نوع"),kind),h("div",{class:"field"},h("label",null,"مقدار (درصد ۱ تا ۹۰ یا تومان)"),val),h("div",{class:"field"},h("label",null,"تعداد کل استفاده"),max),h("div",{class:"field"},h("label",null,"اعتبار (روز)"),days)),
-    h("p",{class:"muted small"},"هر اکانت تلگرام فقط یک بار می‌تواند از هر کد استفاده کند و وقتی تعداد کل استفاده (مثلاً ۴۰) پر شد، کد تمام می‌شود. سفارشِ لغو، منقضی یا ردشده ظرفیت را آزاد می‌کند و کاربر می‌تواند دوباره از کد استفاده کند. مبلغ نهایی هیچ‌وقت کمتر از ۱۰۰۰ تومان نمی‌شود."),add);
+    h("div",{class:"g3",style:"align-items:end"},h("div",{class:"field"},h("label",null,"کد (انگلیسی)"),code),h("div",{class:"field"},h("label",null,"نوع"),kind),h("div",{class:"field"},h("label",null,"مقدار (درصد یا تومان)"),val),h("div",{class:"field"},h("label",null,"تعداد کل استفاده"),max),h("div",{class:"field"},h("label",null,"محدودیت هر اکانت"),mpu),h("div",{class:"field"},h("label",null,"اعتبار (روز)"),days),h("div",{class:"field"},h("label",null,"مخصوص بسته / سرویس"),planSel)),
+    h("p",{class:"muted small"},"درصد تخفیف تا ۹۰٪ (با اعشار مثل 67.20) و مبلغ ثابت تا ۱٬۰۰۰٬۰۰۰ تومان قابل تنظیم است. محدودیت هر اکانت به‌صورت پیش‌فرض ۱ بار است (۰ = نامحدود تا پر شدن سقف کل). سفارشِ لغو، منقضی یا ردشده ظرفیت را آزاد می‌کند و مبلغ نهایی هیچ‌وقت کمتر از ۱۰۰۰ تومان نمی‌شود."),add);
+  const editCoupon=c=>{const sel=h("select",{"aria-label":"بسته"},planOpts());sel.value=c.plan_id?String(c.plan_id):"";openModal("تغییر بسته‌ی کد "+c.code,h("div",{class:"field"},h("label",null,"مخصوص بسته / سرویس"),sel),[{text:"ذخیره",cls:"pri",run:async()=>{await api("coupon",{action:"edit",id:c.id,plan_id:sel.value});toast("ذخیره شد.");render()}},{text:"انصراف",close:true}])};
   const row=c=>{
     const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!c.active),"aria-label":"فعال بودن کد "+c.code,onclick:safe(async()=>{await api("coupon",{action:"toggle",id:c.id});render()})});
+    const pTxt=c.plan_id?(" · 🎯 فقط: "+(pById[c.plan_id]?plab(pById[c.plan_id]):"بسته‌ی حذف‌شده (#"+c.plan_id+")")):" · 🌐 همه‌ی بسته‌ها";
+    const mpuVal=c.max_per_user==null?1:Number(c.max_per_user);
+    const mpuTxt=" · هر اکانت: "+(mpuVal===0?"نامحدود":fa(mpuVal)+" بار");
+    const expTxt=c.expired?" · ⛔ منقضی شده":(c.expires_at?" · تا "+fdate(c.expires_at):"");
     return h("div",{class:"pl"},h("div",null,h("b",{class:"mono"},c.code),
-      h("span",{class:"muted small"},(c.kind==="percent"?fa(c.value)+"٪ تخفیف":T(c.value)+" تخفیف")+" · استفاده: "+fa(c.used)+(c.max_uses?" از "+fa(c.max_uses):" (نامحدود)")+(c.expires_at?" · تا "+fdate(c.expires_at):""))),
-      btn("bad","x","حذف",safe(async()=>{if(await confirmBox("کد "+c.code+" حذف شود؟","حذف",true)){await api("coupon",{action:"delete",id:c.id});toast("حذف شد.");render()}})),sw)};
+      h("span",{class:"muted small"},(c.kind==="percent"?fa(c.value)+"٪ تخفیف":T(c.value)+" تخفیف")+" · استفاده: "+fa(c.used)+(c.max_uses?" از "+fa(c.max_uses):" (نامحدود)")+mpuTxt+expTxt+pTxt)),
+      btn("","edit","تغییر بسته",()=>editCoupon(c)),btn("bad","x","حذف",safe(async()=>{if(await confirmBox("کد "+c.code+" حذف شود؟","حذف",true)){await api("coupon",{action:"delete",id:c.id});toast("حذف شد.");render()}})),sw)};
   return h("div",null,form,h("div",{class:"card"},h("div",{class:"ch"},"کدهای ساخته‌شده"),h("div",{class:"cb"},j.items.length?j.items.map(row):h("div",{class:"empty"},"هنوز کدی نساخته‌ای."))))}
 /* users */
 let uq="",urf="all";
@@ -629,7 +644,7 @@ function trialCard(s,panels){
   try{gsel=JSON.parse(s.trial_groups||"[]").map(Number)}catch(e){}
   const hidden=h("input",{type:"hidden","data-k":"trial_groups"});
   hidden.value=JSON.stringify(gsel);
-  const tgb=h("input",{inputmode:"numeric","data-k":"trial_gb","aria-label":"حجم تست",value:String(s.trial_gb!=null?s.trial_gb:"1")});
+  const tgb=h("input",{inputmode:"decimal","data-k":"trial_gb","aria-label":"حجم تست",value:String(s.trial_gb!=null?s.trial_gb:"0.1")});
   const tdays=h("input",{inputmode:"numeric","data-k":"trial_days","aria-label":"مدت تست",value:String(s.trial_days!=null?s.trial_days:"1")});
   const glist=h("div",{class:"cb"});
   const sync=function(){hidden.value=JSON.stringify(Array.prototype.filter.call(glist.querySelectorAll("input[type=checkbox]"),function(c){return c.checked}).map(function(c){return Number(c.value)}))};
@@ -651,7 +666,7 @@ function trialCard(s,panels){
   return h("div",{class:"card item"},h("b",null,"منبع تست رایگان"),
     h("p",{class:"muted small"},"فقط یک منبع فعال است. مخزن = لینک‌های آماده‌ی انبار. پنل = برای هر کاربر یک کاربر تستی جدید در پنل ساخته می‌شود (هر اکانت فقط یک‌بار)."),
     h("div",{class:"field"},h("label",null,"منبع"),src),
-    h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"حجم تست (گیگ؛ ۰ = نامحدود)"),tgb),h("div",{class:"field"},h("label",null,"مدت تست (روز؛ ۰ = بدون محدودیت)"),tdays)),
+    h("div",{class:"g3"},h("div",{class:"field"},h("label",null,"حجم تست (گیگ؛ مثلاً 0.1 برای ۱۰۰ مگ، ۰ = نامحدود)"),tgb),h("div",{class:"field"},h("label",null,"مدت تست (روز؛ ۰ = بدون محدودیت)"),tdays)),
     h("div",{class:"field"},h("label",null,"گروه‌های تست در پنل انتخاب‌شده (فقط برای حالت پنل)"),glist),
     hidden)}
 async function vSet(){

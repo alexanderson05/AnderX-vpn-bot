@@ -1,4 +1,4 @@
-// AnderX vpn-bot 2.3.2. Cloudflare Workers + D1.
+// AnderX vpn-bot 3.0.6. Cloudflare Workers + D1.
 // متغیرهای لازم: BOT_TOKEN, WEBHOOK_SECRET, ADMIN_IDS, WEBAPP_URL
 // برای پنل وب (/admin): Secret با نام ADMIN_PASSWORD (حداقل ۸ کاراکتر)
 // اختیاری: PAY_INFO (پیش‌فرض اطلاعات پرداخت)، ALLOWED_ORIGINS (آدرس‌های اضافه برای CORS، با کاما)
@@ -388,13 +388,16 @@ function pickReceipt(oid) {
 
 function appHtml() {
   const m = MINI_APP_HTML.match(/loadCatalog\(\);\r?\n\}\)\(\);/);
+  let html;
   if (m) {
-    return MINI_APP_HTML.replace(m[0], () => "loadCatalog();\n" + APP_EXTRA_JS + "\n})();");
+    html = MINI_APP_HTML.replace(m[0], () => "loadCatalog();\n" + APP_EXTRA_JS + "\n})();");
+  } else {
+    html = MINI_APP_HTML.replace("</body>", () => "<script>console.error(\"anderx: IIFE end marker not found; admin tile disabled\");</script>\n</body>");
   }
-  return MINI_APP_HTML.replace("</body>", () => "<script>console.error(\"anderx: IIFE end marker not found; admin tile disabled\");</script>\n</body>");
+  return html.replaceAll("3.0.0", APP_VERSION).replaceAll("2.3.2", APP_VERSION);
 }
 
-const APP_VERSION = "3.0.0";
+const APP_VERSION = "3.0.6";
 const JSON_H = { "Content-Type": "application/json; charset=utf-8" };
 const SEC_H = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 
@@ -450,7 +453,7 @@ const DEFAULTS = {
   trial_enabled: "1", // تست رایگان
   trial_info: "", // توضیح تست، مثلاً «۱ گیگ، ۱ روزه»
   trial_source: "stock", // منبع تست: stock = مخزن | panel:<id> = ساخت کاربر تستی در پنل
-  trial_gb: "1", // حجم تست به گیگ (۰ = نامحدود)
+  trial_gb: "0.1", // حجم تست به گیگ (۰ = نامحدود، حداقل ۰.۱ = ۱۰۰ مگ)
   trial_days: "1", // مدت تست به روز (۰ = بدون محدودیت زمانی)
   trial_groups: "[]", // گروه‌های پنل برای کاربر تستی (JSON)
   wallet_trx: "", // آدرس ولت ترون (TRX/USDT-TRC20)
@@ -571,9 +574,9 @@ export default {
         let body;
         try { body = raw.length < 500 ? JSON.parse(raw) : null; } catch { body = null; }
         if (!body) return R({ ok: false, error: "درخواست نامعتبر است." }, 400);
-        const plan = await db(env, "SELECT price FROM plans WHERE plan_id = ? AND active = 1", toInt(body.plan_id)).first();
+        const plan = await db(env, "SELECT plan_id, price FROM plans WHERE plan_id = ? AND active = 1", toInt(body.plan_id)).first();
         if (!plan) return R({ ok: false, error: "بسته پیدا نشد." }, 404);
-        const c = await validateCoupon(env, user.id, body.code, plan.price);
+        const c = await validateCoupon(env, user.id, body.code, plan.price, plan.plan_id);
         if (c.error) return R({ ok: false, error: c.error }, 400);
         return R({ ok: true, code: c.code, discount: c.discount, final: c.final });
       }
@@ -771,6 +774,7 @@ export default {
       await ensureSchema(env);
       const s = await getSettings(env);
       await expireOldOrders(env, Number(s.order_expiry_h));
+      await db(env, "UPDATE coupons SET active = 0 WHERE active = 1 AND expires_at IS NOT NULL AND expires_at <= ?", now()).run();
       const nowSec = Math.floor(Date.now() / 1000);
       await env.DB.prepare("DELETE FROM rl WHERE reset < ?").bind(nowSec - 3600).run();
       await env.DB.prepare("DELETE FROM processed_updates WHERE created_at < ?").bind(nowSec - 86400).run();
@@ -1240,7 +1244,7 @@ async function handleAdmin(request, env, url) {
 
     if (request.method === "GET" && route === "plans") {
       const [pl, cats] = await Promise.all([
-        env.DB.prepare("SELECT plan_id AS id, category, gb, price, days, unlimited, active, is_best, is_popular, delivery, panel_id, panel_groups FROM plans ORDER BY unlimited, gb, days").all(),
+        env.DB.prepare("SELECT plan_id AS id, category, gb, price, days, unlimited, fair_gb, active, is_best, is_popular, delivery, panel_id, panel_groups FROM plans ORDER BY unlimited, gb, days").all(),
         getCategories(env),
       ]);
       return AR({ ok: true, items: pl.results, categories: cats });
@@ -1306,7 +1310,7 @@ async function handleAdmin(request, env, url) {
         if (!cat) return AR({ ok: false, error: "دسته‌ی انتخاب‌شده معتبر نیست." }, 400);
         const v = parsePlanInput(body);
         if (v.error) return AR({ ok: false, error: v.error }, 400);
-        await db(env, "INSERT INTO plans (category, gb, price, days, unlimited, delivery, panel_id, panel_groups) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", cat.key, v.gb, v.price, v.days, v.unlimited, v.delivery, v.panel_id, v.panel_groups).run();
+        await db(env, "INSERT INTO plans (category, gb, price, days, unlimited, fair_gb, delivery, panel_id, panel_groups) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", cat.key, v.gb, v.price, v.days, v.unlimited, v.fair_gb, v.delivery, v.panel_id, v.panel_groups).run();
         return AR({ ok: true });
       }
       const pid = toInt(body.id);
@@ -1316,7 +1320,7 @@ async function handleAdmin(request, env, url) {
       if (a === "edit") {
         const v = parsePlanInput(body);
         if (v.error) return AR({ ok: false, error: v.error }, 400);
-        await db(env, "UPDATE plans SET gb = ?, price = ?, days = ?, unlimited = ?, delivery = ?, panel_id = ?, panel_groups = ? WHERE plan_id = ?", v.gb, v.price, v.days, v.unlimited, v.delivery, v.panel_id, v.panel_groups, pid).run();
+        await db(env, "UPDATE plans SET gb = ?, price = ?, days = ?, unlimited = ?, fair_gb = ?, delivery = ?, panel_id = ?, panel_groups = ? WHERE plan_id = ?", v.gb, v.price, v.days, v.unlimited, v.fair_gb, v.delivery, v.panel_id, v.panel_groups, pid).run();
         return AR({ ok: true });
       }
       if (a === "toggle") { await db(env, "UPDATE plans SET active = 1 - active WHERE plan_id = ?", pid).run(); return AR({ ok: true }); }
@@ -1414,10 +1418,15 @@ function validateSettings(cur, input) {
     else if (k === "support") { if (text.length > 100) return { error: "آیدی پشتیبانی خیلی طولانی است." }; out[k] = text; }
     else if (k === "trial_info") { if (text.length > 120) return { error: "توضیح تست حداکثر ۱۲۰ کاراکتر باشد." }; out[k] = text; }
     else if (k === "trial_source") { if (!/^(stock|panel:[1-9][0-9]*)$/.test(text)) return { error: "منبع تست رایگان نامعتبر است." }; out[k] = text; }
-    else if (k === "trial_gb" || k === "trial_days") {
+    else if (k === "trial_gb") {
+      const norm = toEn(text).replace(/[،,]/g, ".").trim();
+      const x = norm === "" ? NaN : Number(norm);
+      if (!Number.isFinite(x) || (x !== 0 && (x < 0.1 || x > 100000))) return { error: "حجم تست نامعتبر است (۰ = نامحدود، حداقل 0.1 گیگ معادل ۱۰۰ مگ)." };
+      out[k] = String(x === 0 ? 0 : Math.round(x * 1000) / 1000);
+    }
+    else if (k === "trial_days") {
       const x = Number(text);
-      const max = k === "trial_gb" ? 100000 : 3650;
-      if (!Number.isInteger(x) || x < 0 || x > max) return { error: k === "trial_gb" ? "حجم تست نامعتبر است (۰ = نامحدود)." : "مدت تست نامعتبر است (۰ = بدون محدودیت زمانی)." };
+      if (!Number.isInteger(x) || x < 0 || x > 3650) return { error: "مدت تست نامعتبر است (۰ = بدون محدودیت زمانی)." };
       out[k] = String(x);
     }
     else if (k === "trial_groups") {
@@ -1527,13 +1536,13 @@ async function publicCatalog(env) {
   const [cats, pl] = await Promise.all([
     getCategories(env, true),
     env.DB.prepare(
-      `SELECT p.plan_id AS id, p.category, p.gb, p.price, p.days, p.unlimited, p.is_best, p.is_popular
+      `SELECT p.plan_id AS id, p.category, p.gb, p.price, p.days, p.unlimited, p.fair_gb, p.is_best, p.is_popular
        FROM plans p JOIN categories c ON c.key = p.category
        WHERE p.active = 1 AND c.active = 1 ORDER BY p.unlimited, p.gb, p.days`).all(),
   ]);
   return {
     categories: cats.map((c) => ({ key: c.key, name: c.name, desc: c.descr, note: c.note })),
-    plans: pl.results.map((p) => ({ ...p, days: p.days || 0, unlimited: !!p.unlimited, is_best: !!p.is_best, is_popular: !!p.is_popular })),
+    plans: pl.results.map((p) => ({ ...p, days: p.days || 0, unlimited: !!p.unlimited, fair_gb: p.fair_gb || 0, is_best: !!p.is_best, is_popular: !!p.is_popular })),
   };
 }
 
@@ -1542,14 +1551,21 @@ const MAX_DAYS = 3650;
 const volText = (p) => (p.unlimited ? "نامحدود" : `${fa(p.gb)} گیگ`);
 const planTitle = (p) => volText(p) + (p.days ? ` · ${fa(p.days)} روزه` : "");
 const planShort = (p) =>
-  (p.unlimited ? "نامحدود" : `${fa(p.gb)} گیگابایت`) + (p.days ? ` · ${fa(p.days)} روز اعتبار` : " · بدون محدودیت زمانی");
+  (p.unlimited ? ("نامحدود" + (p.fair_gb > 0 ? ` (سقف مصرف منصفانه ${fa(p.fair_gb)} گیگ)` : "")) : `${fa(p.gb)} گیگابایت`) + (p.days ? ` · ${fa(p.days)} روز اعتبار` : " · بدون محدودیت زمانی");
 
 function parsePlanInput(body) {
   const unlimited = body.unlimited === true || body.unlimited === 1 || body.unlimited === "1" ? 1 : 0;
   let gb = 0;
+  let fair_gb = 0;
   if (!unlimited) {
     gb = toInt(body.gb);
     if (!gb || gb > 100000) return { error: "حجم معتبر نیست." };
+  } else {
+    const fRaw = String(body.fair_gb ?? "").trim();
+    if (fRaw !== "" && fRaw !== "0") {
+      fair_gb = toInt(fRaw);
+      if (!fair_gb || fair_gb > 100000) return { error: "سقف مصرف منصفانه معتبر نیست." };
+    }
   }
   const price = toInt(body.price);
   if (!price || price > MAX_PRICE) return { error: "قیمت معتبر نیست." };
@@ -1567,7 +1583,7 @@ function parsePlanInput(body) {
     if (!panel_id || !groups.length) return { error: "برای اتصال به پنل، پنل و حداقل یک گروه را انتخاب کن." };
     panel_groups = JSON.stringify(groups);
   }
-  return { gb, price, days, unlimited, delivery, panel_id, panel_groups };
+  return { gb, price, days, unlimited, fair_gb, delivery, panel_id, panel_groups };
 }
 
 function parseVolume(s) {
@@ -1733,6 +1749,7 @@ async function migrate(env) {
   // جدول‌های جدید v4
   await run(`CREATE TABLE IF NOT EXISTS stock (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER NOT NULL, link TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'free', order_id TEXT, user_id INTEGER, sold_at TEXT, created_at TEXT)`);
   await run(`CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, value INTEGER NOT NULL, max_uses INTEGER NOT NULL DEFAULT 0, expires_at TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT)`);
+  await addMissingColumns(env, "coupons", { plan_id: "INTEGER", max_per_user: "INTEGER NOT NULL DEFAULT 1" });
   await run(`CREATE TABLE IF NOT EXISTS topups (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL, receipt_uid TEXT, receipt_fid TEXT, created_at TEXT, decided_by INTEGER, decided_at TEXT)`);
   await run(`CREATE INDEX IF NOT EXISTS idx_topups_status ON topups(status, user_id)`);
   await run(`CREATE TABLE IF NOT EXISTS coupon_uses (order_id TEXT PRIMARY KEY, code TEXT NOT NULL, user_id INTEGER NOT NULL, discount INTEGER NOT NULL, created_at TEXT)`);
@@ -1806,6 +1823,7 @@ async function migrate(env) {
     is_popular: "INTEGER NOT NULL DEFAULT 0",
     days: "INTEGER NOT NULL DEFAULT 0",
     unlimited: "INTEGER NOT NULL DEFAULT 0",
+    fair_gb: "INTEGER NOT NULL DEFAULT 0",
   });
 
   if (!(await env.DB.prepare("SELECT 1 FROM settings WHERE key = 'cats_seeded'").first())) {
@@ -3112,15 +3130,34 @@ async function couponUsage(env, code, userId) {
   return { all: all.n, mine: mine.n };
 }
 
-async function validateCoupon(env, userId, raw, price) {
+const isCouponExpired = (c) => {
+  if (!c || !c.expires_at) return false;
+  const s = String(c.expires_at).trim();
+  const iso = (s.includes("T") ? s : s.replace(" ", "T")) + (s.endsWith("Z") ? "" : "Z");
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms <= Date.now() : s <= now();
+};
+
+async function validateCoupon(env, userId, raw, price, planId = null) {
   const code = normCoupon(raw);
   if (!/^[A-Z0-9_-]{2,20}$/.test(code)) return { error: "کد تخفیف نامعتبر است." };
   const c = await db(env, "SELECT * FROM coupons WHERE code = ?", code).first();
   if (!c || !c.active) return { error: "این کد تخفیف معتبر نیست." };
-  if (c.expires_at && c.expires_at < now()) return { error: "مهلت این کد تخفیف تمام شده است." };
+  if (isCouponExpired(c)) {
+    await db(env, "UPDATE coupons SET active = 0 WHERE id = ? AND active = 1", c.id).run().catch(() => {});
+    return { error: "مهلت این کد تخفیف تمام شده است." };
+  }
+  if (c.plan_id && Number(c.plan_id) !== Number(planId)) {
+    const p = await db(env, "SELECT p.gb, p.days, p.unlimited, cat.name AS cat_name FROM plans p LEFT JOIN categories cat ON cat.key = p.category WHERE p.plan_id = ?", c.plan_id).first();
+    const pName = p ? `${p.cat_name ? p.cat_name + " · " : ""}${planTitle(p)}` : `#${c.plan_id}`;
+    return { error: `این کد تخفیف فقط برای بسته‌ی «${pName}» معتبر است.` };
+  }
   const u = await couponUsage(env, code, userId);
   if (c.max_uses > 0 && u.all >= c.max_uses) return { error: "ظرفیت استفاده از این کد تمام شده است." };
-  if (u.mine > 0) return { error: "قبلاً از این کد استفاده کرده‌ای." };
+  const perUser = c.max_per_user === null || c.max_per_user === undefined ? 1 : Number(c.max_per_user);
+  if (perUser > 0 && u.mine >= perUser) {
+    return { error: perUser === 1 ? "قبلاً از این کد استفاده کرده‌ای." : `حداکثر ${fa(perUser)} بار می‌توانی از این کد استفاده کنی.` };
+  }
   const d = c.kind === "percent" ? Math.floor((price * c.value) / 100) : c.value;
   const final = Math.max(price - d, Math.min(price, 1000));
   return { coupon: c, code, discount: price - final, final };
@@ -3130,7 +3167,7 @@ async function applyCouponText(env, from, planIdRaw, text) {
   const id = from.id;
   const plan = await db(env, "SELECT * FROM plans WHERE plan_id = ? AND active = 1", toInt(planIdRaw)).first();
   if (!plan) { await clearState(env, id); return send(env, id, "این بسته دیگر موجود نیست."); }
-  const c = await validateCoupon(env, id, text, plan.price);
+  const c = await validateCoupon(env, id, text, plan.price, plan.plan_id);
   if (c.error) {
     return send(env, id, `${c.error}\nکد دیگری بفرست یا بدون کد ادامه بده.`, {
       reply_markup: { inline_keyboard: [[{ text: "✅ ادامه بدون کد", callback_data: `order:${plan.plan_id}` }]] },
@@ -3166,7 +3203,7 @@ async function createOrder(env, from, planIdRaw, couponRaw, payWallet) {
 
   let finalPrice = plan.price, couponCode = null, discount = 0;
   if (couponRaw && String(couponRaw).trim()) {
-    const c = await validateCoupon(env, from.id, couponRaw, plan.price);
+    const c = await validateCoupon(env, from.id, couponRaw, plan.price, plan.plan_id);
     if (c.error) return { error: c.error };
     finalPrice = c.final; discount = c.discount; couponCode = c.code;
   }
@@ -3290,12 +3327,13 @@ async function deliverFromPanel(env, o, plan) {
   catch { return { ok: false, reason: "رمز این پنل قابل خواندن نیست؛ پنل را در پنل وب ویرایش و رمز را دوباره وارد کن." }; }
   const uname = ("u" + o.user_id + "_" + String(o.order_id)).replace(/[^a-zA-Z0-9_]/g, "").slice(0, 32);
   let link = "", reason = "";
+  const limitGb = plan.unlimited ? (Number(plan.fair_gb) > 0 ? Number(plan.fair_gb) : 0) : Number(plan.gb || 0);
   try {
     const u = await pgFetch(c, "POST", "/api/user", {
       username: uname,
       status: "active",
       group_ids: groups,
-      data_limit: plan.unlimited || !plan.gb ? null : plan.gb * 1073741824,
+      data_limit: limitGb > 0 ? Math.round(limitGb * 1073741824) : null,
       expire: plan.days > 0 ? Math.floor(Date.now() / 1000) + plan.days * 86400 : null,
     });
     link = panelSubLink(p, u);
@@ -4416,7 +4454,7 @@ async function trialFromPanel(env, s, from) {
       username: uname,
       status: "active",
       group_ids: groups,
-      data_limit: gb > 0 ? gb * 1073741824 : null,
+      data_limit: gb > 0 ? Math.round(gb * 1073741824) : null,
       expire: days > 0 ? Math.floor(Date.now() / 1000) + days * 86400 : null,
     });
     link = panelSubLink(p, u);
@@ -5452,34 +5490,58 @@ async function adminExtra(env, request, route, q, body, AR) {
   }
 
   if (M === "GET" && route === "coupons") {
+    await db(env, "UPDATE coupons SET active = 0 WHERE active = 1 AND expires_at IS NOT NULL AND expires_at <= ?", now()).run();
     const { results } = await env.DB.prepare(
-      `SELECT c.id, c.code, c.kind, c.value, c.max_uses, c.expires_at, c.active, c.created_at,
+      `SELECT c.id, c.code, c.kind, c.value, c.max_uses, c.max_per_user, c.expires_at, c.active, c.created_at, c.plan_id,
          (SELECT COUNT(*) FROM coupon_uses cu JOIN orders o ON o.order_id = cu.order_id
           WHERE cu.code = c.code AND o.status NOT IN ('cancelled','expired','rejected')) AS used
        FROM coupons c ORDER BY c.id DESC LIMIT 200`).all();
-    return AR({ ok: true, items: results });
+    return AR({ ok: true, items: results.map((c) => ({ ...c, expired: isCouponExpired(c) })) });
   }
 
   if (M === "POST" && route === "coupon") {
     const a = String(body.action || "");
+    const parseCouponPlan = async () => {
+      const pRaw = String(body.plan_id ?? "").trim();
+      if (pRaw === "" || pRaw === "0") return { planId: null };
+      const pid = toInt(pRaw);
+      if (!pid) return { error: "بسته‌ی انتخاب‌شده نامعتبر است.", status: 400 };
+      const pl = await db(env, "SELECT plan_id FROM plans WHERE plan_id = ?", pid).first();
+      if (!pl) return { error: "بسته‌ی انتخاب‌شده پیدا نشد.", status: 404 };
+      return { planId: pid };
+    };
     if (a === "add") {
       let code = normCoupon(body.code);
       if (!code) code = randomCode().slice(0, 8).replace(/\d/g, (d) => "ABCDEFGHJK"[d]);
       if (!/^[A-Z0-9_-]{2,20}$/.test(code)) return AR({ ok: false, error: "کد فقط حروف انگلیسی، عدد، - و _ باشد (۲ تا ۲۰ کاراکتر)." }, 400);
       const kind = body.kind === "fixed" ? "fixed" : "percent";
-      const value = toInt(body.value);
-      if (!value || (kind === "percent" && value > 90) || (kind === "fixed" && value > 50_000_000))
-        return AR({ ok: false, error: kind === "percent" ? "درصد باید بین ۱ تا ۹۰ باشد." : "مبلغ تخفیف نامعتبر است." }, 400);
+      let value;
+      if (kind === "percent") {
+        const rawVal = toEn(String(body.value ?? "")).replace(/[،,]/g, ".").replace(/[%٪\s]/g, "").trim();
+        const n = rawVal === "" ? NaN : Number(rawVal);
+        if (!Number.isFinite(n) || n <= 0 || n > 90)
+          return AR({ ok: false, error: "درصد باید بیشتر از ۰ و حداکثر ۹۰ باشد (مثلاً 20 یا 67.20)." }, 400);
+        value = Math.round(n * 100) / 100;
+      } else {
+        value = toInt(body.value);
+        if (!value || value > 1_000_000)
+          return AR({ ok: false, error: "مبلغ تخفیف باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ تومان باشد." }, 400);
+      }
       const mRaw = String(body.max_uses ?? "").trim();
       const max = mRaw === "" ? 0 : toInt(mRaw);
       if (max === null || max > 1_000_000) return AR({ ok: false, error: "تعداد استفاده نامعتبر است." }, 400);
+      const mpuRaw = String(body.max_per_user ?? "").trim();
+      const maxPerUser = mpuRaw === "" ? 1 : toInt(mpuRaw);
+      if (maxPerUser === null || maxPerUser > 1_000_000) return AR({ ok: false, error: "محدودیت استفاده برای هر اکانت نامعتبر است." }, 400);
       const dRaw = String(body.days ?? "").trim();
       const days = dRaw === "" ? 0 : toInt(dRaw);
       if (days === null || days > 3650) return AR({ ok: false, error: "مدت اعتبار نامعتبر است." }, 400);
+      const plRes = await parseCouponPlan();
+      if (plRes.error) return AR({ ok: false, error: plRes.error }, plRes.status || 400);
       const exp = days ? new Date(Date.now() + days * 86400e3).toISOString().slice(0, 19) : null;
       try {
-        await db(env, "INSERT INTO coupons (code, kind, value, max_uses, expires_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
-          code, kind, value, max, exp, now()).run();
+        await db(env, "INSERT INTO coupons (code, kind, value, max_uses, max_per_user, expires_at, active, created_at, plan_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
+          code, kind, value, max, maxPerUser, exp, now(), plRes.planId).run();
       } catch (e) {
         if (/UNIQUE|constraint/i.test(String(e))) return AR({ ok: false, error: "این کد قبلاً ساخته شده است." }, 400);
         throw e;
@@ -5488,7 +5550,19 @@ async function adminExtra(env, request, route, q, body, AR) {
     }
     const cid = toInt(body.id);
     if (!cid) return AR({ ok: false, error: "شماره نامعتبر است." }, 400);
-    if (a === "toggle") { await db(env, "UPDATE coupons SET active = 1 - active WHERE id = ?", cid).run(); return AR({ ok: true }); }
+    if (a === "edit") {
+      const plRes = await parseCouponPlan();
+      if (plRes.error) return AR({ ok: false, error: plRes.error }, plRes.status || 400);
+      await db(env, "UPDATE coupons SET plan_id = ? WHERE id = ?", plRes.planId, cid).run();
+      return AR({ ok: true });
+    }
+    if (a === "toggle") {
+      const c = await db(env, "SELECT * FROM coupons WHERE id = ?", cid).first();
+      if (!c) return AR({ ok: false, error: "کد پیدا نشد." }, 404);
+      if (!c.active && isCouponExpired(c)) return AR({ ok: false, error: "این کد منقضی شده و قابل فعال‌سازی نیست." }, 400);
+      await db(env, "UPDATE coupons SET active = 1 - active WHERE id = ?", cid).run();
+      return AR({ ok: true });
+    }
     if (a === "delete") { await db(env, "DELETE FROM coupons WHERE id = ?", cid).run(); return AR({ ok: true }); }
     return AR({ ok: false, error: "درخواست نامعتبر است." }, 400);
   }
