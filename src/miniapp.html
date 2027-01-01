@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="anderx-version" content="4.0.0">
 <meta name="theme-color" content="#04030c">
 <title>AnderX vpn-bot</title>
 <style>
@@ -218,15 +219,15 @@ body{padding-top:env(safe-area-inset-top)}
     <span class="pill" id="vBadge"><span class="dot"></span><span id="vText">در حال بررسی…</span></span>
     <h2 id="hName">کاربر</h2>
     <p>اتصال امن، سریع و پایدار. پلن موردنظرت را انتخاب کن.</p>
-    <button class="btn" data-go="shop">مشاهده‌ی پلن‌ها</button>
+    <button class="btn" id="tile-plans" data-tile="plans" data-go="shop">مشاهده‌ی پلن‌ها</button>
   </div>
   <div class="grid">
-    <button class="tile glass" id="trialBtn"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><b>تست رایگان</b><small>یک‌بار برای هر کاربر</small></button>
-    <button class="tile glass" data-go="services"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><b>سرویس‌های من</b><small>لینک و وضعیت</small></button>
-    <button class="tile glass" data-go="apps"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><b>برنامه‌ها</b><small>دانلود برنامه اتصال</small></button>
-    <button class="tile glass" data-go="invite"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><b>دعوت دوستان</b><small>پورسانت بگیر</small></button>
-    <button class="tile glass" data-go="wallet"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg><b>کیف پول</b><small>موجودی و شارژ</small></button>
-    <button class="tile glass" data-go="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/></svg><b>راهنما</b><small>سؤال‌های رایج</small></button>
+    <button class="tile glass" id="trialBtn" data-tile="trial"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><b>تست رایگان</b><small>یک‌بار برای هر کاربر</small></button>
+    <button class="tile glass" id="tile-services" data-tile="services" data-go="services"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><b>سرویس‌های من</b><small>لینک و وضعیت</small></button>
+    <button class="tile glass" id="tile-apps" data-tile="apps" data-go="apps"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg><b>برنامه‌ها</b><small>دانلود برنامه اتصال</small></button>
+    <button class="tile glass" id="tile-invite" data-tile="invite" data-go="invite"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><b>دعوت دوستان</b><small>پورسانت بگیر</small></button>
+    <button class="tile glass" id="tile-wallet" data-tile="wallet" data-go="wallet"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg><b>کیف پول</b><small>موجودی و شارژ</small></button>
+    <button class="tile glass" id="tile-help" data-tile="help" data-go="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/></svg><b>راهنما</b><small>سؤال‌های رایج</small></button>
   </div>
 </section>
 
@@ -601,6 +602,16 @@ async function loadServices() {
       try { await api("/api/service/delete", { method: "POST", body: JSON.stringify({ id: b.dataset.del }) }); toast("حذف شد."); loadServices(); }
       catch (e) { toast(e.message, true); }
     });
+    const clearAll = document.createElement("button");
+    clearAll.className = "btn danger";
+    clearAll.style.cssText = "width:100%;margin-top:12px";
+    clearAll.textContent = "🗑 پاک کردن همه سرویس‌ها از لیست";
+    clearAll.onclick = async () => {
+      if (!confirm("همه‌ی سرویس‌ها از لیست پاک شوند؟ سرویس‌ها قطع نمی‌شوند.")) return;
+      try { await api("/api/service/delete-all", { method: "POST", body: "{}" }); toast("همه‌ی سرویس‌ها از لیست پاک شد."); loadServices(); }
+      catch (e) { toast(e.message, true); }
+    };
+    box.appendChild(clearAll);
   } catch (e) { box.innerHTML = '<div class="empty"><b>دریافت ناموفق بود</b>' + esc(e.message) + "</div>"; }
 }
 

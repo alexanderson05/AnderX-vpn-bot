@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="anderx-version" content="3.0.6">
+<meta name="anderx-version" content="4.0.0">
 <meta name="theme-color" content="#04030c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -216,7 +216,7 @@ input:focus,select:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3p
     </div>
     <button class="go" id="go" type="submit"><span id="gt">ورود</span><span class="door" aria-hidden="true"><span class="leaf"></span></span></button>
     <p class="lerr" id="lerr" role="alert"></p>
-    <p class="ver muted small">AnderX vpn-bot v3.0.6</p>
+    <p class="ver muted small">AnderX vpn-bot v4.0.0</p>
   </form>
 </section>
 
@@ -224,7 +224,7 @@ input:focus,select:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3p
   <aside class="side">
     <div class="brand">
       <span class="mark mark-text" aria-hidden="true">AX</span>
-      <div><b>AnderX vpn-bot</b><small>پنل مدیریت · v3.0.6</small></div>
+      <div><b>AnderX vpn-bot</b><small>پنل مدیریت · v4.0.0</small></div>
     </div>
     <nav id="nav" aria-label="بخش‌های پنل"></nav>
     <button class="btn out" id="logout"></button>
@@ -289,7 +289,7 @@ $("#lf").addEventListener("submit",async e=>{
 function logout(){token="";sessionStorage.removeItem(KEY);clearInterval(poll);$("#app").classList.add("hidden");$("#login").classList.remove("hidden");pw.value=""}
 $("#logout").append(ic("out"),"خروج");$("#logout").addEventListener("click",logout);
 /* nav */
-const PAGES=[["dash","داشبورد","dash","رسیدهای منتظر تأیید و وضعیت فروش"],["orders","سفارش‌ها","orders","هر سفارش یک کد پیگیری ۸ رقمی دارد"],["topups","شارژ کیف پول","wd","رسیدهای شارژ کیف پول؛ بعد از تأیید به موجودی کاربر اضافه می‌شود"],["plans","بسته‌ها","plans","دسته‌بندی‌ها، قیمت‌ها و برچسب پرفروش/محبوب"],["stock","انبار لینک","plans","لینک‌های آماده‌ی فروش و لینک‌های تست رایگان؛ بعد از تأیید پرداخت خودکار تحویل داده می‌شوند"],["panels","پنل‌ها","server","اتصال به پنل ساخت کانفیگ؛ فعلاً PasarGuard (سنایی و ربکا به‌زودی)"],["disc","کد تخفیف","plans","ساخت و مدیریت کدهای تخفیف"],["tickets","تیکت‌ها","ticket","تیکت‌های پشتیبانی کاربران؛ پاسخ بده یا ببند"],["broadcast","پیام همگانی","bcast","یک پیام متنی برای همه‌ی کاربران ربات بفرست"],["users","کاربران","users","جست‌وجو با آیدی عددی، نام یا نام کاربری"],["set","تنظیمات","set","پورسانت، سفارش، تست رایگان و متن‌ها"]];
+const PAGES=[["dash","داشبورد","dash","رسیدهای منتظر تأیید و وضعیت فروش"],["orders","سفارش‌ها","orders","هر سفارش یک کد پیگیری ۸ رقمی دارد"],["topups","شارژ کیف پول","wd","رسیدهای شارژ کیف پول؛ بعد از تأیید به موجودی کاربر اضافه می‌شود"],["plans","بسته‌ها","plans","دسته‌بندی‌ها، قیمت‌ها و برچسب پرفروش/محبوب"],["stock","انبار لینک","plans","لینک‌های آماده‌ی فروش و لینک‌های تست رایگان؛ بعد از تأیید پرداخت خودکار تحویل داده می‌شوند"],["panels","پنل‌ها","server","اتصال به پنل ساخت کانفیگ؛ فعلاً PasarGuard (سنایی و ربکا به‌زودی)"],["disc","کد تخفیف","plans","ساخت و مدیریت کدهای تخفیف"],["tickets","تیکت‌ها","ticket","تیکت‌های پشتیبانی کاربران؛ پاسخ بده یا ببند"],["broadcast","پیام همگانی","bcast","یک پیام متنی برای همه‌ی کاربران ربات بفرست"],["users","کاربران","users","جست‌وجو با آیدی عددی، نام یا نام کاربری"],["reps","👑 نمایندگان","users","درخواست‌های نمایندگی، تخفیف و سقف خرید، تست نماینده و پیام به نمایندگان"],["menu","🧭 منوی اصلی","set","روشن و خاموش کردن دکمه‌های منوی اصلی ربات و کاشی‌های مینی‌اپ"],["set","تنظیمات","set","پورسانت، سفارش، تست رایگان و متن‌ها"]];
 function buildNav(){
   $("#nav").replaceChildren(...PAGES.map(([id,l,i])=>{const n=id==="orders"?badges.orders:id==="topups"?badges.topups:id==="tickets"?badges.tickets:0;
     const b=h("button",{type:"button",onclick:()=>go(id)},ic(i),l,n?h("span",{class:"cnt"},fa(n)):null);if(id===page)b.setAttribute("aria-current","page");return b}))}
@@ -299,7 +299,7 @@ function showApp(){$("#login").classList.add("hidden");$("#app").classList.remov
 async function render(){
   const p=PAGES.find(x=>x[0]===page);$("#ttl").textContent=p[1];$("#sub").textContent=p[3];
   const v=$("#view");v.replaceChildren(h("div",{class:"empty"},"در حال دریافت…"));
-  try{v.replaceChildren(await({dash:vDash,orders:vOrders,topups:vTopups,plans:vPlans,stock:vStock,panels:vPanels,disc:vDisc,tickets:vTickets,broadcast:vBroadcast,users:vUsers,set:vSet}[page])())}catch(e){if(token)v.replaceChildren(h("div",{class:"empty"},e.message))}}
+  try{v.replaceChildren(await({dash:vDash,orders:vOrders,topups:vTopups,plans:vPlans,stock:vStock,panels:vPanels,disc:vDisc,tickets:vTickets,broadcast:vBroadcast,users:vUsers,reps:vReps,menu:vMenu,set:vSet}[page])())}catch(e){if(token)v.replaceChildren(h("div",{class:"empty"},e.message))}}
 const reload=()=>{render();loadBadges()};
 /* orders: shared actions */
 function orderActions(o){
@@ -685,6 +685,101 @@ async function vSet(){
     h("div",{class:"card item"},h("b",null,"متن‌ها"),h("div",{class:"field"},h("label",null,"اطلاعات پرداخت (شماره کارت و …، حداکثر ۳۰۰ کاراکتر)"),pay),h("div",{class:"field"},h("label",null,"آیدی پشتیبانی (مثلاً @your_support)"),sup)));
   const save=btn("pri","check","ذخیره‌ی تنظیمات",safe(async()=>{const values={};form.querySelectorAll("[data-k]").forEach(el=>{values[el.dataset.k]=el.dataset.t==="bool"?(el.getAttribute("aria-checked")==="true"?"1":"0"):el.value});await api("settings",{values});toast("تنظیمات ذخیره شد.")}));
   return h("div",null,form,save)}
+/* representatives (v4): GET /admin/api/reps -> {ok,pending:[{id,user_id,brand,contact,sales,note,created_at,username?,full_name?}],
+   reps:[{user_id,brand,discount,daily_limit,bulk_max,active,today,month,total,share,trial_enabled,trial_limit,trial_period}]}
+   POST /admin/api/reps {action:"decide",id,approve} | {action:"update",user_id,discount,daily_limit,bulk_max,active:0|1}
+   | {action:"delete",user_id} | {action:"trialupdate",user_id,trial_enabled:0|1,trial_limit,trial_period:"forever"|"daily"|"monthly"}
+   | {action:"bcast",text} -> {ok,sent?,total?,pending?} ; errors {ok:false,error} */
+async function vReps(){
+  const j=await api("reps"),pending=j.pending||[],reps=j.reps||[];
+  const num=(v,label)=>h("div",{class:"field"},h("label",null,label),h("input",{value:v==null?"":v,inputmode:"numeric","aria-label":label}));
+  const swOf=(on,label)=>h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!!on),"aria-label":label,onclick:e=>{const b=e.currentTarget;b.setAttribute("aria-checked",String(b.getAttribute("aria-checked")!=="true"))}});
+  const strip=h("div",{class:"strip"},
+    h("div",null,h("small",null,"درخواست منتظر"),h("b",null,fa(pending.length))),
+    h("div",null,h("small",null,"نماینده"),h("b",null,fa(reps.length))),
+    h("div",null,h("small",null,"نماینده‌ی فعال"),h("b",null,fa(reps.filter(r=>r.active).length))),
+    h("div",null,h("small",null,"فروش امروز نمایندگان"),h("b",null,fa(reps.reduce((a,r)=>a+(Number(r.today)||0),0)))));
+  const pendCard=h("div",{class:"card item"},h("b",null,"⏳ درخواست‌های نمایندگی"),
+    pending.length?pending.map(q=>h("div",{class:"pl"},
+      h("div",null,h("b",null,q.brand||"—"),
+        h("div",{class:"meta"},h("span",{class:"mono"},String(q.user_id)),
+          q.full_name?h("span",null,q.full_name):null,
+          q.username?h("span",{class:"mono"},"@"+String(q.username).replace(/^@/,"")):null,
+          q.contact?h("span",null,"تماس: "+q.contact):null,
+          q.sales?h("span",null,"فروش تقریبی: "+q.sales):null,
+          q.note?h("span",null,"توضیح: "+q.note):null,
+          q.created_at?h("span",null,fdate(q.created_at)):null)),
+      h("div",{class:"acts"},
+        btn("ok","check","تأیید",safe(async()=>{await api("reps",{action:"decide",id:q.id,approve:true});toast("نمایندگی تأیید شد.");render()})),
+        btn("bad","x","رد",safe(async()=>{if(await confirmBox("درخواست نمایندگی «"+(q.brand||q.user_id)+"» رد شود؟","رد کردن",true)){await api("reps",{action:"decide",id:q.id,approve:false});toast("درخواست رد شد.");render()}})))))
+    :h("div",{class:"empty"},"درخواست منتظری نیست."));
+  const repCard=r=>{
+    const disc=num(r.discount,"درصد تخفیف نماینده"),daily=num(r.daily_limit,"سقف خرید روزانه (تعداد)"),bulk=num(r.bulk_max,"حداکثر خرید گروهی در هر سفارش");
+    const actSw=swOf(r.active,"فعال بودن نماینده");
+    const trSw=swOf(r.trial_enabled,"🎁 اجازه گرفتن تست");
+    const trLim=num(r.trial_limit,"تعداد تست مجاز");
+    const trPer=h("select",{"aria-label":"دوره سهمیه تست"},
+      h("option",{value:"forever"},"همیشگی"),h("option",{value:"daily"},"روزانه"),h("option",{value:"monthly"},"ماهانه"));
+    trPer.value=["forever","daily","monthly"].includes(r.trial_period)?r.trial_period:"forever";
+    const val=f=>Number(f.querySelector("input").value)||0;
+    return h("div",{class:"card item","data-rep":String((r.brand||"")+" "+r.user_id).toLowerCase()},
+      h("div",{class:"hd"},h("b",null,"👑 "+(r.brand||"—")),
+        h("span",{class:"st "+(r.active?"delivered":"rejected")},r.active?"فعال":"غیرفعال")),
+      h("div",{class:"kv"},
+        h("span",null,"شناسه: ",h("b",{class:"mono"},String(r.user_id))),
+        h("span",null,"امروز: ",h("b",null,fa(r.today))),
+        h("span",null,"این ماه: ",h("b",null,fa(r.month))),
+        h("span",null,"کل: ",h("b",null,fa(r.total))),
+        h("span",null,"سهم از فروش: ",h("b",null,fa(r.share)+"٪"))),
+      h("div",{class:"g3"},disc,daily,bulk),
+      h("div",{class:"row"},h("span",null,"نماینده فعال باشد"),actSw),
+      h("div",{class:"acts"},
+        btn("pri","check","ذخیره نماینده",safe(async()=>{
+          await api("reps",{action:"update",user_id:r.user_id,discount:val(disc),daily_limit:val(daily),bulk_max:val(bulk),active:actSw.getAttribute("aria-checked")==="true"?1:0});
+          toast("نماینده ذخیره شد.");render()})),
+        btn("bad","","🗑 حذف نماینده",safe(async()=>{
+          if(await confirmBox("نماینده «"+(r.brand||r.user_id)+"» حذف شود؟ به کاربر اطلاع داده می‌شود.","حذف نماینده",true)){
+            await api("reps",{action:"delete",user_id:r.user_id});toast("نماینده حذف شد.");render()}}))),
+      h("div",{class:"row"},h("span",null,"🎁 اجازه گرفتن تست"),trSw),
+      h("div",{class:"g3"},trLim,h("div",{class:"field"},h("label",null,"دوره سهمیه تست"),trPer)),
+      btn("","check","ذخیره تست",safe(async()=>{
+        await api("reps",{action:"trialupdate",user_id:r.user_id,trial_enabled:trSw.getAttribute("aria-checked")==="true"?1:0,trial_limit:val(trLim),trial_period:trPer.value});
+        toast("تنظیم تست نماینده ذخیره شد.");render()})))};
+  const search=h("input",{placeholder:"جست‌وجو با نام برند یا شناسه…","aria-label":"جست‌وجوی نماینده"});
+  const list=h("div",null,reps.length?reps.map(repCard):h("div",{class:"card item"},h("div",{class:"empty"},"هنوز نماینده‌ای نیست.")));
+  search.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();
+    list.querySelectorAll("[data-rep]").forEach(c=>{c.classList.toggle("hidden",!!q&&!c.dataset.rep.includes(q))})});
+  const ta=h("textarea",{class:"tall",placeholder:"متن پیام برای نمایندگان…","aria-label":"متن پیام به نمایندگان"});
+  const bcast=h("div",{class:"card item"},h("b",null,"📣 پیام به نمایندگان"),
+    h("p",{class:"muted small"},"این پیام فقط برای نمایندگان فعال ارسال می‌شود."),
+    h("div",{class:"field"},h("label",null,"متن پیام"),ta),
+    btn("pri","bcast","ارسال به نمایندگان",safe(async()=>{
+      const text=ta.value.trim();if(!text){toast("متن را وارد کن.",true);return}
+      if(!(await confirmBox("این پیام برای همه‌ی نمایندگان فعال ارسال شود؟","ارسال",true)))return;
+      const r=await api("reps",{action:"bcast",text});
+      toast(r&&r.total!=null?("ارسال شد: "+fa(r.sent)+" از "+fa(r.total)):"پیام به نمایندگان ارسال شد.");
+      ta.value=""})));
+  return h("div",null,strip,pendCard,h("div",{class:"tool"},search),list,bcast)}
+/* main menu toggles (v4): POST /admin/api/reps {action:"menuget"} ->
+   {ok,items:[{key,label,off}],mini:[{key,label,off}]} ;
+   {action:"menuset",key,off:boolean} bot menu, {action:"miniset",key,off:boolean} mini-app tiles.
+   off=true means hidden. The admin-panel entry itself is never toggleable and is not listed. */
+async function vMenu(){
+  const j=await api("reps",{action:"menuget"});
+  const card=(title,note,items,action)=>h("div",{class:"card item"},h("b",null,title),
+    h("p",{class:"muted small"},note),
+    (items||[]).length?(items||[]).map(it=>{
+      const sw=h("button",{class:"sw",type:"button",role:"switch","aria-checked":String(!it.off),"aria-label":it.label||it.key});
+      sw.addEventListener("click",safe(async()=>{
+        const on=sw.getAttribute("aria-checked")!=="true";
+        sw.disabled=true;
+        try{await api("reps",{action,key:it.key,off:!on});sw.setAttribute("aria-checked",String(on));toast("ذخیره شد.")}
+        finally{sw.disabled=false}}));
+      return h("div",{class:"row"},h("span",null,it.label||it.key),sw)})
+    :h("div",{class:"empty"},"موردی نیست."));
+  return h("div",null,
+    card("🧭 دکمه‌های منوی اصلی ربات","خاموش کردن هر دکمه آن را از منوی اصلی ربات پنهان می‌کند و دسترسی به آن بخش هم بسته می‌شود. دکمه‌ی پنل مدیریت همیشه می‌ماند.",j.items,"menuset"),
+    card("📱 دکمه‌های مینی‌اپ","خاموش کردن هر کاشی آن را از صفحه‌ی خانه‌ی مینی‌اپ پنهان می‌کند.",j.mini,"miniset"))}
 /* boot */
 if(token)showApp();
 })();

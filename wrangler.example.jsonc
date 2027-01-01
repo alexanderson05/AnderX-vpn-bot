@@ -7,7 +7,12 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true, "redact_query_string": true },
-  "triggers": { "crons": ["0 * * * *"] },
+  "triggers": { "crons": ["* * * * *", "0 * * * *"] },
+  // SELF lets the Worker call itself to chain broadcast chunks. "service" must be
+  // exactly this Worker's own name (the "name" value above) in your private config.
+  "services": [
+    { "binding": "SELF", "service": "anderx-vpn-bot" }
+  ],
   "rules": [
     { "type": "Text", "globs": ["**/*.html"], "fallthrough": true }
   ],
@@ -22,6 +27,6 @@
   "vars": {
     "WEBAPP_URL": "https://your-worker.example.org/app",
     "ALLOWED_ORIGINS": "",
-    "BROADCAST_CHUNK": "35"
+    "BROADCAST_CHUNK": "40"
   }
 }

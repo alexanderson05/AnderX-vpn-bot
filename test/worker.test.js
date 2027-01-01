@@ -46,11 +46,14 @@ test("migrated Worker serves both interfaces and enforces authentication", async
   assert.match(await health.text(), /AnderX vpn-bot/);
 
   const app = await worker.fetch("/app");
-  assert.equal(app.headers.get("X-AnderX-Version"), "3.0.0");
+  assert.equal(app.headers.get("X-AnderX-Version"), "4.0.0");
+  assert.match(app.headers.get("Content-Security-Policy"), /frame-ancestors https:\/\/web\.telegram\.org/);
   const appHtml = await app.text();
   assert.match(appHtml, /const API = location\.origin;/);
   assert.match(appHtml, /telegram-web-app\.js/);
   assert.match(appHtml, /function adminMiniLoad/);
+  assert.match(appHtml, /repTile/);
+  assert.match(appHtml, /delete-all/);
   checkPageScripts(appHtml, "miniapp.html");
 
   const admin = await worker.fetch("/admin");
@@ -63,7 +66,13 @@ test("migrated Worker serves both interfaces and enforces authentication", async
   assert.equal(categories.length, 2);
   assert.deepEqual(plans, []);
 
-  for (const route of ["/api/wallet", "/admin/api/settings"]) {
+  const menuoff = await worker.fetch("/api/menuoff");
+  assert.equal(menuoff.status, 200);
+  assert.equal((await menuoff.json()).ok, true);
+  assert.equal((await worker.fetch("/api/service/delete-all", { method: "POST", body: "{}" })).status, 401);
+  assert.equal((await worker.fetch("/api/rep")).status, 401);
+  assert.equal((await worker.fetch("/internal/bc-continue", { method: "POST", body: "{}" })).status, 404);
+  for (const route of ["/api/wallet", "/admin/api/settings", "/admin/api/reps"]) {
     const rejected = await worker.fetch(route);
     assert.equal(rejected.status, 401, route);
   }
@@ -85,6 +94,19 @@ test("migrated Worker serves both interfaces and enforces authentication", async
   });
   assert.equal(settings.status, 200);
   assert.equal((await settings.json()).settings.support, "");
+  const reps = await worker.fetch("/admin/api/reps", { headers: { Authorization: "Bearer " + token } });
+  assert.equal(reps.status, 200);
+  const repsJson = await reps.json();
+  assert.deepEqual(repsJson.pending, []);
+  assert.deepEqual(repsJson.reps, []);
+  const menuget = await worker.fetch("/admin/api/reps", {
+    method: "POST", headers: { Authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ action: "menuget" }),
+  });
+  assert.equal(menuget.status, 200);
+  const menuJson = await menuget.json();
+  assert.equal(menuJson.items.length, 13);
+  assert.equal(menuJson.mini.length, 8);
 
   const webhook = await worker.fetch("/webhook", { method: "POST" });
   assert.equal(webhook.status, 401);
@@ -105,6 +127,8 @@ test("the Worker can initialize a blank local database", async (context) => {
   const { categories, plans } = await catalog.json();
   assert.equal(categories.length, 2);
   assert.deepEqual(plans, []);
+  const minute = await worker.scheduled({ cron: "* * * * *" });
+  assert.equal(minute.outcome, "ok");
   const result = await worker.scheduled({ cron: "0 * * * *" });
   assert.equal(result.outcome, "ok");
 });

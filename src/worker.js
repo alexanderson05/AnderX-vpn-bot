@@ -1,4 +1,4 @@
-// AnderX vpn-bot 3.0.6. Cloudflare Workers + D1.
+// AnderX vpn-bot 4.0.0. Cloudflare Workers + D1.
 // متغیرهای لازم: BOT_TOKEN, WEBHOOK_SECRET, ADMIN_IDS, WEBAPP_URL
 // برای پنل وب (/admin): Secret با نام ADMIN_PASSWORD (حداقل ۸ کاراکتر)
 // اختیاری: PAY_INFO (پیش‌فرض اطلاعات پرداخت)، ALLOWED_ORIGINS (آدرس‌های اضافه برای CORS، با کاما)
@@ -210,6 +210,7 @@ function adminMiniHub() {
       adminSecBtn("🧾 بررسی رسیدها", r.receipts, "normal", adminMiniReceipts),
       adminSecBtn("🔐 بررسی احراز هویت", r.verify, "verify", adminMiniVerify),
       adminSecBtn("👑 منوی کنترل یوزرها", r.users, "super", function () { adminMiniUsers(0, ""); }),
+      adminSecBtn("👑 مدیریت نمایندگان", r.reps, "super", adminMiniReps),
     ]);
   }).catch(function (e) { payOverlay("خطا", [payNote(e.message)]); });
 }
@@ -351,6 +352,226 @@ function pickReceipt(oid) {
   };
   inp.click();
 }
+function repInp(placeholder, value, type) {
+  const inp = document.createElement("input");
+  inp.placeholder = placeholder;
+  if (value !== undefined && value !== null) inp.value = String(value);
+  if (type) inp.type = type;
+  inp.setAttribute("style", "width:100%;padding:10px;border-radius:10px;border:1px solid #262d58;background:#090c1e;color:#fff;margin:6px 0");
+  return inp;
+}
+function repArea(placeholder) {
+  const ta = document.createElement("textarea");
+  ta.placeholder = placeholder;
+  ta.setAttribute("style", "width:100%;min-height:70px;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #262d58;background:#090c1e;color:#fff");
+  return ta;
+}
+function repSel(options, value) {
+  const sel = document.createElement("select");
+  sel.setAttribute("style", "width:100%;padding:10px;border-radius:10px;border:1px solid #262d58;background:#090c1e;color:#fff;margin:6px 0");
+  options.forEach(function (o) {
+    const op = document.createElement("option");
+    op.value = String(o[0]); op.textContent = o[1];
+    if (String(o[0]) === String(value)) op.selected = true;
+    sel.append(op);
+  });
+  return sel;
+}
+async function repOpen() {
+  payOverlay("🤝 نمایندگی", [payNote("در حال دریافت…")]);
+  try {
+    const d = await api("/api/rep");
+    if (d.is_rep) repPanelView(d); else repApplyView(d);
+  } catch (e) { payOverlay("خطا", [payNote(e.message)]); }
+}
+function repApplyView(d) {
+  const brand = repInp("نام برند (۳ تا ۴۰ حرف)");
+  const contact = repInp("راه ارتباط: @آیدی، موبایل یا ایمیل");
+  const sales = repInp("فروش تقریبی (مثلاً ماهی ۲۰ تا)");
+  const note = repArea("توضیح (اختیاری)");
+  const nodes = [];
+  if (d.pending) nodes.push(payNote("⏳ درخواستت در انتظار بررسی مدیریت است؛ نتیجه در ربات خبر داده می‌شود."));
+  nodes.push(
+    payNote("با تأیید نمایندگی، تخفیف نمایندگی روی همه‌ی خریدهایت اعمال می‌شود و می‌توانی گروهی از کیف پول بخری."),
+    brand, contact, sales, note,
+    payBtn("🤝 ارسال درخواست نمایندگی", async function () {
+      try {
+        await api("/api/rep", { method: "POST", body: JSON.stringify({
+          action: "apply", brand: brand.value.trim(), contact: contact.value.trim(),
+          sales: sales.value.trim(), note: note.value.trim() }) });
+        toast("درخواست ثبت شد و برای مدیریت ارسال شد.");
+        repOpen();
+      } catch (e) { toast(e.message, true); }
+    })
+  );
+  payOverlay("🤝 درخواست نمایندگی", nodes);
+}
+function repUnit(plan, rep) {
+  return Math.max(plan.price - Math.floor(plan.price * rep.discount / 100), Math.min(plan.price, 1000));
+}
+function repPanelView(d) {
+  const rep = d.rep, st = rep.stats, tr = rep.trial || {};
+  const cats = {};
+  (d.catalog.categories || []).forEach(function (c) { cats[c.key] = c.name; });
+  const plans = (d.catalog.plans || []).map(function (p) {
+    const title = (cats[p.category] ? cats[p.category] + " · " : "") +
+      (p.unlimited ? "نامحدود" : fa(p.gb) + " گیگ") + (p.days ? " · " + fa(p.days) + " روزه" : "");
+    return [p.id, title + " · " + toman(repUnit(p, rep))];
+  });
+  const planSel = repSel(plans.length ? plans : [["", "بسته‌ای نیست"]], plans.length ? plans[0][0] : "");
+  const qty = repInp("تعداد (حداکثر " + fa(rep.bulk_max) + ")", 1, "number");
+  const nodes = [
+    payNote("👑 " + (rep.brand || "نماینده") + " · تخفیف نمایندگی " + fa(rep.discount) + "٪ (جای کد تخفیف)"),
+    payNote("💰 موجودی کیف پول: " + toman(d.balance)),
+    payNote("🧾 خرید امروز: " + fa(rep.cap_used) + " از سقف " + fa(rep.daily_limit)),
+    payNote("📊 فروش تحویل‌شده — امروز: " + fa(st.today.n) + " عدد · " + toman(st.today.sum) +
+      " | این ماه: " + fa(st.month.n) + " عدد · " + toman(st.month.sum) +
+      " | کل: " + fa(st.total.n) + " عدد · " + toman(st.total.sum) +
+      " | سهم تو: " + fa(st.share) + "٪"),
+    payNote("🛒 خرید گروهی از کیف پول:"),
+    planSel, qty,
+    payBtn("✅ خرید گروهی و تحویل", async function () {
+      const q = Number(qty.value);
+      if (!planSel.value || !q || q < 1) return toast("بسته و تعداد را انتخاب کن.", true);
+      try {
+        const r = await api("/api/rep", { method: "POST", body: JSON.stringify({
+          action: "bulk", plan_id: Number(planSel.value), qty: q }) });
+        const out = [payNote("✅ " + fa(r.orders.length) + " سرویس خریداری شد · مبلغ کل " + toman(r.total))];
+        r.orders.forEach(function (o, i) {
+          out.push(payNote(fa(i + 1) + ". کد " + o.id + (o.link ? "" : " · ⏳ در انتظار تحویل")));
+          if (o.link) {
+            out.push(payBox(o.link));
+            out.push(payBtn("📋 کپی لینک " + fa(i + 1), function () { copy(o.link, "لینک کپی شد."); }));
+          }
+        });
+        if (r.error) out.push(payNote("⚠️ ادامه‌ی خرید متوقف شد: " + r.error));
+        out.push(payBtn("⬅️ پنل نمایندگی", repOpen));
+        payOverlay("🛒 نتیجه خرید گروهی", out);
+        if (typeof loadWallet === "function") loadWallet();
+      } catch (e) { toast(e.message, true); }
+    })
+  ];
+  if (tr.enabled && tr.limit) {
+    const tq = repInp("تعداد تست (باقی‌مانده " + fa(tr.remaining) + " از " + fa(tr.limit) + ")", 1, "number");
+    nodes.push(payNote("🎁 تست سهمیه‌ای:"), tq, payBtn("🎁 گرفتن تست", async function () {
+      const q = Number(tq.value);
+      if (!q || q < 1) return toast("تعداد تست را وارد کن.", true);
+      try {
+        const r = await api("/api/rep", { method: "POST", body: JSON.stringify({ action: "trial", qty: q }) });
+        const out = [payNote("🎁 " + fa(r.links.length) + " تست آماده است (باقی‌مانده: " + fa(r.remaining) + ")")];
+        r.links.forEach(function (l, i) {
+          out.push(payBox(l));
+          out.push(payBtn("📋 کپی تست " + fa(i + 1), function () { copy(l, "لینک کپی شد."); }));
+        });
+        if (r.error) out.push(payNote("⚠️ ادامه متوقف شد: " + r.error));
+        out.push(payBtn("⬅️ پنل نمایندگی", repOpen));
+        payOverlay("🎁 تست‌های نماینده", out);
+      } catch (e) { toast(e.message, true); }
+    }));
+  }
+  nodes.push(payBtn("🔄 بروزرسانی", repOpen));
+  payOverlay("👑 پنل نمایندگی", nodes);
+}
+async function adminMiniReps() {
+  payOverlay("👑 مدیریت نمایندگان", [payNote("در حال دریافت…")]);
+  try {
+    const d = await api("/api/admin/reps");
+    const nodes = [payNote("🤝 درخواست در انتظار: " + fa(d.requests.length) + " · 👑 نماینده: " + fa(d.reps.length))];
+    d.requests.forEach(function (r) {
+      nodes.push(payNote("🤝 #" + r.id + " · " + r.brand + " · " + (r.full_name || "—") +
+        (r.username ? " @" + r.username : "") + " · " + r.user_id));
+      nodes.push(payNote("📞 " + r.contact + " · 📈 " + r.sales + (r.note ? " · 📝 " + r.note : "")));
+      nodes.push(payBtn("✅ تأیید (۰٪ / سقف ۲۰ / گروهی ۱۰)", function () {
+        adminMiniRepAct({ action: "decide", id: r.id, approve: true });
+      }));
+      nodes.push(payBtn("❌ رد درخواست", function () {
+        adminMiniRepAct({ action: "decide", id: r.id, approve: false });
+      }));
+    });
+    d.reps.forEach(function (r) {
+      const disc = repInp("تخفیف ٪ (۰ تا ۹۰)", r.discount, "number");
+      const daily = repInp("سقف خرید روزانه", r.daily_limit, "number");
+      const bulk = repInp("سقف خرید گروهی", r.bulk_max, "number");
+      const tOn = repSel([["0", "🎁 اجازه گرفتن تست: خاموش"], ["1", "🎁 اجازه گرفتن تست: روشن"]], r.trial_enabled ? "1" : "0");
+      const tLim = repInp("تعداد تست مجاز", r.trial_limit, "number");
+      const tPer = repSel([["forever", "دوره سهمیه تست: همیشگی"], ["daily", "دوره سهمیه تست: روزانه"], ["monthly", "دوره سهمیه تست: ماهانه"]], r.trial_period);
+      nodes.push(payNote("👑 " + (r.brand || r.name || "نماینده") + " · " + r.user_id +
+        (r.username ? " @" + r.username : "") + " · موجودی " + toman(r.balance || 0) +
+        " · فروش کل " + fa(r.stats.total.n) + " عدد (سهم " + fa(r.stats.share) + "٪)" +
+        (r.active ? "" : " · 🔴 غیرفعال")));
+      nodes.push(disc, daily, bulk, payBtn("💾 ذخیره تنظیمات نماینده", function () {
+        adminMiniRepAct({ action: "update", id: r.user_id,
+          discount: disc.value, daily_limit: daily.value, bulk_max: bulk.value });
+      }));
+      nodes.push(tOn, tLim, tPer, payBtn("💾 ذخیره تست", function () {
+        adminMiniRepAct({ action: "trialupdate", id: r.user_id,
+          trial_enabled: tOn.value, trial_limit: tLim.value, trial_period: tPer.value });
+      }));
+      nodes.push(payBtn(r.active ? "🔴 غیرفعال کردن نماینده" : "🟢 فعال کردن نماینده", function () {
+        adminMiniRepAct({ action: "update", id: r.user_id, active: r.active ? 0 : 1 });
+      }));
+      nodes.push(payBtn("🗑 حذف نماینده", function () {
+        if (window.confirm("نماینده حذف شود؟ به او خبر داده می‌شود.")) {
+          adminMiniRepAct({ action: "delete", id: r.user_id });
+        }
+      }));
+    });
+    const bc = repArea("متن پیام برای همه‌ی نمایندگان فعال…");
+    nodes.push(payNote("📢 پیام به نمایندگان:"), bc, payBtn("📢 ارسال به نمایندگان", async function () {
+      const t = bc.value.trim();
+      if (!t) return toast("متن پیام را بنویس.", true);
+      try {
+        const r = await api("/api/admin/reps", { method: "POST", body: JSON.stringify({ action: "bcast", text: t }) });
+        toast("ارسال شد: موفق " + fa(r.sent) + " · ناموفق " + fa(r.failed));
+        adminMiniReps();
+      } catch (e) { toast(e.message, true); }
+    }));
+    nodes.push(payBtn("⬅️ بخش ادمین", adminMiniHub));
+    payOverlay("👑 مدیریت نمایندگان", nodes);
+  } catch (e) {
+    payOverlay("خطا", [payNote(e.message), payBtn("⬅️ بخش ادمین", adminMiniHub)]);
+  }
+}
+async function adminMiniRepAct(body) {
+  try {
+    await api("/api/admin/reps", { method: "POST", body: JSON.stringify(body) });
+    toast("انجام شد.");
+    adminMiniReps();
+  } catch (e) { toast(e.message, true); }
+}
+(function repTileInit() {
+  function addTile(isRep) {
+    if (document.getElementById("repTile")) return;
+    const grid = document.querySelector("#p-home .grid");
+    if (!grid) return;
+    const t = document.createElement("button");
+    t.id = "repTile";
+    t.className = "tile glass";
+    t.type = "button";
+    t.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-2.8L7 19l1-6-4-4 5.5-.5z"/></svg>';
+    const b = document.createElement("b");
+    b.textContent = isRep ? "پنل نمایندگی" : "نمایندگی";
+    const s = document.createElement("small");
+    s.textContent = isRep ? "خرید گروهی و آمار" : "درخواست نمایندگی";
+    t.append(b, s);
+    t.onclick = function () { repOpen(); };
+    grid.append(t);
+  }
+  api("/api/rep").then(function (d) { addTile(!!d.is_rep); })
+    .catch(function () { addTile(false); });
+})();
+
+(function menuOffInit() {
+  function apply() {
+    fetch("/api/menuoff").then(function (r) { return r.json(); }).then(function (d) {
+      const off = (d && d.off) || {};
+      document.querySelectorAll("[data-tile]").forEach(function (el) { if (off[el.getAttribute("data-tile")]) el.style.display = "none"; });
+      const rt = document.getElementById("repTile"); if (rt && off.rep) rt.style.display = "none";
+    }).catch(function () {});
+  }
+  apply(); setTimeout(apply, 800); setTimeout(apply, 2000);
+})();
+
 (function adminTileInit() {
   function addTile() {
     if (document.getElementById("adminTile")) return;
@@ -397,7 +618,7 @@ function appHtml() {
   return html.replaceAll("3.0.0", APP_VERSION).replaceAll("2.3.2", APP_VERSION);
 }
 
-const APP_VERSION = "3.0.6";
+const APP_VERSION = "4.0.0";
 const JSON_H = { "Content-Type": "application/json; charset=utf-8" };
 const SEC_H = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 
@@ -472,10 +693,19 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, ...SEC_H } });
 
+    if (request.method === "POST" && path === "/internal/bc-continue") {
+      if (!env.WEBHOOK_SECRET || !safeEqual(request.headers.get("x-bc-secret"), env.WEBHOOK_SECRET)) return new Response("Not Found", { status: 404 });
+      let body; try { body = await request.json(); } catch { return new Response("Bad Request", { status: 400 }); }
+      const bid = toInt(body?.id);
+      if (!bid) return new Response("Bad Request", { status: 400 });
+      ctx.waitUntil(bcContinue(env, bid).catch((e) => console.error("bc continue failed:", (e && e.stack) || e)));
+      return new Response(JSON.stringify({ ok: true }), { status: 202, headers: JSON_H });
+    }
+
     if (request.method === "GET" && path === "/") return new Response("AnderX vpn-bot is online!", { headers: SEC_H });
 
     if (request.method === "GET" && (path === "/app" || path === "/app/")) {
-      return new Response(appHtml(), { headers: { "Content-Type": "text/html; charset=utf-8", ...SEC_H, "Cache-Control": "no-cache", "X-AnderX-Version": APP_VERSION } });
+      return new Response(appHtml(), { headers: { "Content-Type": "text/html; charset=utf-8", ...SEC_H, "Cache-Control": "no-cache", "X-AnderX-Version": APP_VERSION, "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org; base-uri 'self'; form-action 'self'" } });
     }
     if (path === "/admin" || path.startsWith("/admin/")) {
       try { return await handleAdmin(request, env, url); }
@@ -486,6 +716,10 @@ export default {
     }
 
     try {
+      if (request.method === "GET" && path === "/api/menuoff") {
+        await ensureSchema(env); await refreshMenuOff(env, true);
+        return R({ ok: true, off: _miniOff });
+      }
       if (request.method === "GET" && path === "/api/plans") return R((await publicCatalog(env)).plans);
 
       if (request.method === "GET" && path === "/api/catalog") return R(await publicCatalog(env));
@@ -551,6 +785,15 @@ export default {
         return R({ ok: true });
       }
 
+      if (request.method === "POST" && path === "/api/service/delete-all") {
+        const user = await userFromInitData(request.headers.get("Authorization"), env);
+        if (!user) return R({ ok: false, error: "unauthorized" }, 401);
+        await ensureSchema(env);
+        if (await limited(env, `api:svcdelall:${user.id}`, 10, 60)) return R({ ok: false, error: "تعداد درخواست‌ها زیاد است. کمی صبر کن." }, 429);
+        const res = await db(env, "UPDATE orders SET hidden = 1 WHERE user_id = ? AND hidden = 0", user.id).run();
+        return R({ ok: true, deleted: res.meta?.changes || 0 });
+      }
+
       // موجودی کیف پول برای مینی‌اپ
       if (request.method === "GET" && path === "/api/wallet") {
         const user = await userFromInitData(request.headers.get("Authorization"), env);
@@ -576,6 +819,8 @@ export default {
         if (!body) return R({ ok: false, error: "درخواست نامعتبر است." }, 400);
         const plan = await db(env, "SELECT plan_id, price FROM plans WHERE plan_id = ? AND active = 1", toInt(body.plan_id)).first();
         if (!plan) return R({ ok: false, error: "بسته پیدا نشد." }, 404);
+        const rep = await getRep(env, user.id);
+        if (rep && rep.discount > 0) { const final = repUnitPrice(plan, rep); return R({ ok: true, code: "REP", discount: plan.price - final, final, rep: true }); }
         const c = await validateCoupon(env, user.id, body.code, plan.price, plan.plan_id);
         if (c.error) return R({ ok: false, error: c.error }, 400);
         return R({ ok: true, code: c.code, discount: c.discount, final: c.final });
@@ -583,6 +828,7 @@ export default {
 
       // تست رایگان برای مینی‌اپ: GET = وضعیت، POST = دریافت (هر اکانت فقط یک‌بار)
       if (path === "/api/trial" && (request.method === "GET" || request.method === "POST")) {
+        if (await miniKeyOff(env, "trial")) return R({ ok: false, error: "این بخش فعلاً غیرفعال است." }, 403);
         const user = await userFromInitData(request.headers.get("Authorization"), env);
         if (!user) return R({ ok: false, error: "unauthorized" }, 401);
         await ensureSchema(env);
@@ -600,6 +846,10 @@ export default {
         return R({ ok: true, link: r.link, already: !!r.already, info: r.info || "" });
       }
 
+      if (path === "/api/rep" && (request.method === "GET" || request.method === "POST")) {
+        if (await miniKeyOff(env, "rep")) return R({ ok: false, error: "این بخش فعلاً غیرفعال است." }, 403);
+        return repApi(request, env, url, R);
+      }
       if (path.startsWith("/api/admin/") || path === "/api/receipt") {
         const ar = await adminApi(request, env, url, path);
         if (ar) return ar;
@@ -770,6 +1020,10 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    if (event.cron === "* * * * *") {
+      ctx.waitUntil((async () => { await bcTick(env); await svcTick(env); })().catch((e) => console.error("minute cron failed:", (e && e.stack) || e)));
+      return;
+    }
     ctx.waitUntil((async () => {
       await ensureSchema(env);
       const s = await getSettings(env);
@@ -781,9 +1035,8 @@ export default {
       await expireUnusedAppCodes(env, nowSec);
       await dispatchAppCodeAuditOutbox(env, nowSec);
       await env.DB.prepare("DELETE FROM app_code_audit_outbox WHERE status = 'sent' AND sent_at < ?").bind(nowSec - 7 * 86400).run();
+      await bcTick(env);
     })().catch((e) => console.error("cron failed:", e)));
-    // ادامه‌ی ارسال همگانی (یک دسته در هر اجرا)
-    ctx.waitUntil(bcTick(env).catch((e) => console.error("broadcast tick failed:", (e && e.stack) || e)));
   },
 };
 
@@ -812,6 +1065,7 @@ async function adminRoles(env, uid) {
     receipts: staff,
     verify: sup || isVerifier(env, uid),
     users: await hasUsersPerm(env, uid),
+    reps: sup,
   };
 }
 
@@ -1377,6 +1631,8 @@ async function handleAdmin(request, env, url) {
       return AR({ ok: false, error: "درخواست نامعتبر است." }, 400);
     }
 
+    const rp = await repSiteApi(env, request, route, body, AR);
+    if (rp) return rp;
     // انبار لینک و کد تخفیف
     const extra = await adminExtra(env, request, route, q, body, AR);
     if (extra) return extra;
@@ -1646,7 +1902,7 @@ function safeEqual(a, b) {
   return d === 0;
 }
 
-const tg = async (env, method, body) => {
+const tgInner = async (env, method, body) => {
   try {
     const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
       method: "POST",
@@ -1661,6 +1917,12 @@ const tg = async (env, method, body) => {
     console.error("tg failed", method, String(e));
     return { ok: false };
   }
+};
+
+const tg = async (env, method, body) => {
+  const j = await tgInner(env, method, body);
+  if (j?.ok && j.result?.message_id) await admTrack(env, method, body, j.result.message_id).catch(() => {});
+  return j;
 };
 
 const stripVerifyRow = async (env, chat_id, extra) => {
@@ -1683,6 +1945,176 @@ const adminIds = (env) => String(env.ADMIN_IDS || "").split(",").map((s) => Numb
 const isAdmin = (env, id) => adminIds(env).includes(id);
 // ادمین اصلی: SUPER_ADMIN_ID در تنظیمات؛ اگر نبود، اولین آیدی در ADMIN_IDS
 const superAdminId = (env) => Number(env.SUPER_ADMIN_ID || adminIds(env)[0] || 0);
+
+// ---------- دکمه‌های منو و مینی‌اپ: خاموش/روشن از پنل وب ----------
+const MENU_ITEMS = [
+  ["app","🚀 دسترسی سریع (مینی‌اپ)"],["trial","🆓 دریافت تست رایگان"],["orders","📦 سرویس‌های من"],
+  ["buy","🛍 خرید سرویس"],["wallet","💰 کیف پول"],["invite","🎁 دعوت دوستان"],["help","❓ راهنما"],
+  ["info","👤 اطلاعات من"],["verify","🔐 احراز هویت"],["appcode","دریافت کد تأیید موقت برنامه"],
+  ["tickets","🎫 تیکت پشتیبانی"],["repapply","🤝 درخواست نمایندگی"],["reppanel","👑 پنل نمایندگی"],
+];
+const MINI_ITEMS = [
+  ["plans","مشاهده‌ی پلن‌ها"],["trial","🎁 تست رایگان"],["services","📦 سرویس‌های من"],["apps","📱 برنامه‌ها"],
+  ["invite","🎁 دعوت دوستان"],["wallet","💰 کیف پول"],["help","❓ راهنما"],["rep","🤝 نمایندگی"],
+];
+let _menuOff = {}, _miniOff = {}, _menuOffAt = 0;
+async function refreshMenuOff(env, force = false) {
+  if (!force && Date.now() - _menuOffAt < 10000) return;
+  try {
+    const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key LIKE 'menu_off_%' OR key LIKE 'mini_off_%'").all();
+    _menuOff = {}; _miniOff = {};
+    for (const r of results) {
+      if (r.value !== "1") continue;
+      if (r.key.startsWith("menu_off_")) _menuOff[r.key.slice(9)] = 1;
+      else if (r.key.startsWith("mini_off_")) _miniOff[r.key.slice(9)] = 1;
+    }
+    _menuOffAt = Date.now();
+  } catch {}
+}
+async function menuKeyOff(env, key) {
+  try { const r = await db(env, "SELECT value FROM settings WHERE key = ?", "menu_off_" + key).first(); return r?.value === "1"; } catch { return false; }
+}
+async function miniKeyOff(env, key) {
+  try { const r = await db(env, "SELECT value FROM settings WHERE key = ?", "mini_off_" + key).first(); return r?.value === "1"; } catch { return false; }
+}
+const MENU_CB_KEY = { "menu:trial":"trial","menu:orders":"orders","menu:buy":"buy","menu:wallet":"wallet","menu:invite":"invite","menu:help":"help","menu:info":"info","menu:verify":"verify","menu:appcode":"appcode","menu:tickets":"tickets","rep:apply":"repapply","rep:panel":"reppanel" };
+function menuBtnKey(b) {
+  if (b.web_app) return "app";
+  return MENU_CB_KEY[b.callback_data] || null;
+}
+
+
+// ---------- همگام‌سازی خودکار پیام‌های ادمین‌ها ----------
+// کلید تصمیم از روی دکمه‌های پیام درمی‌آید؛ پیام‌هایی با چند کلید متفاوت (مثل لیست تیکت‌ها)
+// یا بدون دکمه‌ی تصمیم ثبت نمی‌شوند.
+function admKeyOf(kb) {
+  const hits = new Map();
+  for (const row of kb || []) {
+    for (const b of row || []) {
+      const d = String(b?.callback_data || "");
+      let m;
+      if ((m = /^(ord|appord|tu):(ok|no):(.+)$/.exec(d))) {
+        hits.set(`${m[1]}:${m[3]}`, { k: `${m[1]}:${m[3]}`, kind: m[1], id: m[3] });
+      } else if ((m = /^vf:(ok|no):(\d+)$/.exec(d)) || (m = /^ua:(vok|vno):(\d+)$/.exec(d))) {
+        // احراز هویت از دو راه تصمیم‌گیری می‌شود (vf و پنل کاربر ua)؛ کلید یکی است
+        hits.set(`verify:${m[2]}`, { k: `verify:${m[2]}`, kind: d.startsWith("ua:") ? "ua" : "vf", id: m[2] });
+      } else if ((m = /^radm:(?:req:)?(\d+)(?::(?:ok|no))?$/.exec(d)) || (m = /^radm:(?:ok|no):(\d+)$/.exec(d))) {
+        hits.set(`radm:${m[1]}`, { k: `radm:${m[1]}`, kind: "radm", id: m[1] });
+      } else if ((m = /^tka:(?:r|x):(.+)$/.exec(d)) || (m = /^tk:v:(.+)$/.exec(d))) {
+        hits.set(`ticket:${m[1]}`, { k: `ticket:${m[1]}`, kind: d.startsWith("tka:") ? "tka" : "tkv", id: m[1] });
+      }
+    }
+  }
+  return hits.size === 1 ? [...hits.values()][0] : null;
+}
+
+async function admTrack(env, method, body, messageId) {
+  if (!["sendMessage", "sendPhoto", "sendDocument"].includes(method)) return;
+  const chatId = Number(body?.chat_id);
+  if (!chatId || !(isAdmin(env, chatId) || chatId === verifyApprover(env))) return;
+  const kb = body.reply_markup?.inline_keyboard;
+  if (!kb) return;
+  const hit = admKeyOf(kb);
+  if (!hit) return;
+  // پنل کاربر (ua) دکمه‌های زیادی دارد و پیام تصمیم نیست؛ فقط پیام احرازِ تنها ثبت می‌شود
+  if (hit.kind === "ua" && kb.flat().length > 2) return;
+  await db(env,
+    `INSERT OR REPLACE INTO admin_msgs (k, chat_id, message_id, kind, body, is_caption, kb, ts)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    hit.k, chatId, messageId, hit.kind,
+    String(body.text || body.caption || "").slice(0, 3900),
+    body.caption ? 1 : 0, JSON.stringify(kb), Math.floor(Date.now() / 1000)).run();
+}
+
+// دکمه‌ای که بعد از همگام‌سازی می‌ماند: none | link (ارسال لینک) | ticket-view | ticket-reply
+function admKeepKb(kb, mode) {
+  const flat = (kb || []).flat().filter(Boolean);
+  const pick = (re) => flat.filter((b) => re.test(String(b.callback_data || "")));
+  let kept = [];
+  if (mode === "link") kept = pick(/^(ord|appord):link:/);
+  else if (mode === "ticket-view") kept = pick(/^tk:v:/);
+  else if (mode === "ticket-reply") {
+    // اگر دکمه‌ی مشاهده هست همان کافی است؛ وگرنه دکمه‌ی پاسخ می‌ماند
+    kept = pick(/^tk:v:/);
+    if (!kept.length) kept = pick(/^tka:r:/);
+  }
+  return kept.length ? [kept] : [];
+}
+
+// همه‌ی نسخه‌های یک تصمیم را با نتیجه ویرایش می‌کند (به‌جز پیام خودِ تصمیم‌گیرنده، اگر گفته شود).
+async function admSyncKey(env, k, outcome, keepMode = "none", exceptChat = 0, exceptMsg = 0) {
+  const { results } = await db(env, "SELECT * FROM admin_msgs WHERE k = ?", k).all().catch(() => ({ results: [] }));
+  await Promise.all(results.map(async (r) => {
+    if (r.chat_id === exceptChat && r.message_id === exceptMsg) return;
+    let kb = [];
+    try { kb = JSON.parse(r.kb || "[]"); } catch {}
+    const cap = r.is_caption ? 1000 : 4000;
+    const base = String(r.body || "");
+    const text = base
+      ? `${base.slice(0, Math.max(0, cap - outcome.length - 2))}\n\n${outcome}`
+      : outcome;
+    await tgInner(env, r.is_caption ? "editMessageCaption" : "editMessageText", {
+      chat_id: r.chat_id, message_id: r.message_id,
+      ...(r.is_caption ? { caption: text } : { text }),
+      reply_markup: { inline_keyboard: admKeepKb(kb, keepMode) },
+    }).catch(() => {});
+  }));
+}
+
+async function admSyncCb(cb, env, data) {
+  const who = cb.from.first_name || cb.from.id;
+  const exChat = cb.message?.chat?.id || 0, exMsg = cb.message?.message_id || 0;
+  let m;
+  const suffix = (clickedOk, outcomeOk) => (clickedOk === outcomeOk ? ` توسط ${who}` : "");
+
+  if ((m = /^ord:(ok|no):(.+)$/.exec(data))) {
+    const o = await getOrder(env, m[2]);
+    if (!o || ["pending", "awaiting_receipt"].includes(o.status)) return;
+    const ok = o.status === "approved" || o.status === "delivered";
+    if (!ok && o.status !== "rejected") return;
+    const head = o.status === "delivered" ? "✅ تأیید و تحویل داده شد" : ok ? "✅ تأیید شد" : "❌ رد شد";
+    return admSyncKey(env, `ord:${m[2]}`, head + suffix(m[1] === "ok", ok),
+      o.status === "approved" ? "link" : "none", exChat, exMsg);
+  }
+  if ((m = /^tu:(ok|no):(\d+)$/.exec(data))) {
+    const t = await db(env, "SELECT status FROM topups WHERE id = ?", toInt(m[2])).first();
+    if (!t || !["approved", "rejected"].includes(t.status)) return;
+    const ok = t.status === "approved";
+    return admSyncKey(env, `tu:${m[2]}`, (ok ? "✅ شارژ شد" : "❌ رد شد") + suffix(m[1] === "ok", ok),
+      "none", exChat, exMsg);
+  }
+  if ((m = /^vf:(ok|no):(\d+)$/.exec(data)) || (m = /^ua:(vok|vno):(\d+)$/.exec(data))) {
+    const u = await db(env, "SELECT verify_status FROM users WHERE user_id = ?", toInt(m[2])).first();
+    if (!u || !["approved", "rejected"].includes(u.verify_status)) return;
+    const ok = u.verify_status === "approved";
+    const clickedOk = m[1] === "ok" || m[1] === "vok";
+    return admSyncKey(env, `verify:${m[2]}`, (ok ? "✅ احراز هویت تأیید شد" : "❌ احراز هویت رد شد") + suffix(clickedOk, ok),
+      "none", exChat, exMsg);
+  }
+  if ((m = /^tka:x:(.+)$/.exec(data))) {
+    const t = await getTicket(env, m[1]);
+    if (!t || t.status !== "closed") return;
+    // نسخه‌ی خودِ بستن‌کننده هم به‌روز می‌شود (هندلر تیکت پیام خودش را ویرایش نمی‌کند)؛
+    // دکمه‌ی مشاهده‌ی تیکت (tk:v) اگر در پیام بوده می‌ماند.
+    return admSyncKey(env, `ticket:${m[1]}`, `✅ تیکت توسط پشتیبانی بسته شد (${who})`, "ticket-view");
+  }
+  // appord / radm در نسخه‌ی عمومی جدول ندارند؛ نتیجه از خودِ کلیک گرفته می‌شود.
+  // اگر در نسخه‌ی خصوصی جدولشان هست، مثل ord/tu از دیتابیس بخوانید و بعد همگام کنید.
+  if ((m = /^appord:(ok|no):(.+)$/.exec(data))) {
+    const ok = m[1] === "ok";
+    return admSyncKey(env, `appord:${m[2]}`, (ok ? "✅ تأیید شد" : "❌ رد شد") + ` توسط ${who}`,
+      ok ? "link" : "none", exChat, exMsg);
+  }
+  if ((m = /^radm:(?:req:)?(\d+):(ok|no)$/.exec(data)) || (m = /^radm:(ok|no):(\d+)$/.exec(data))) {
+    const id = /^\d+$/.test(m[1]) ? m[1] : m[2];
+    const ok = (m[1] === "ok" || m[2] === "ok");
+    return admSyncKey(env, `radm:${id}`, (ok ? "✅ درخواست نمایندگی تأیید شد" : "❌ درخواست نمایندگی رد شد") + ` توسط ${who}`,
+      "none", exChat, exMsg);
+  }
+  // tka:r (شروع پاسخ) و tk:v (مشاهده) تصمیم نیستند؛ همگام‌سازی تیکت هنگام ارسال پاسخ انجام می‌شود.
+}
+
+
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const toEn = (s) =>
@@ -1712,14 +2144,9 @@ const TICKET_MAX_OPEN = 3; // حداکثر تیکت باز هم‌زمان بر�
 
 const _schemas = new WeakMap();
 function ensureSchema(env) {
-  let p = _schemas.get(env.DB);
-  if (!p) {
-    p = migrate(env).catch((e) => {
-      _schemas.delete(env.DB);
-      throw e;
-    });
-    _schemas.set(env.DB, p);
-  }
+  if (_schemas.get(env.DB) === true) return Promise.resolve();
+  let p = migrate(env).catch((e) => { _schemas.delete(env.DB); throw e; });
+  p = p.then(() => { _schemas.set(env.DB, true); });
   return p;
 }
 
@@ -1773,6 +2200,8 @@ async function migrate(env) {
     errors: "TEXT", // شمارش دلیل خطاها (JSON)
     retry_ids: "TEXT", // کاربرانی که به‌خاطر ۴۲۹ یا سقف درخواست نتیجه‌ی قطعی نگرفتند؛ دسته‌ی بعد اول آن‌ها را می‌فرستد
     updated_at: "TEXT",
+    prog_chat_id: "INTEGER",
+    prog_msg_id: "INTEGER",
   });
 
   // قابلیت برداشت حذف شده: درخواست‌های باز قبلی لغو و مبلغ به کیف پول برمی‌گردد
@@ -1817,6 +2246,7 @@ async function migrate(env) {
     pay_amount: "TEXT",
     pay_quote_at: "TEXT",
     txid: "TEXT",
+    expiry_warned: "INTEGER NOT NULL DEFAULT 0",
   });
   await addMissingColumns(env, "plans", {
     is_best: "INTEGER NOT NULL DEFAULT 0",
@@ -1874,6 +2304,10 @@ async function migrate(env) {
     sent_at INTEGER
   )`);
   await run(`CREATE INDEX IF NOT EXISTS idx_audit_outbox_pending ON app_code_audit_outbox(status, next_retry_at)`);
+  await run(`CREATE TABLE IF NOT EXISTS admin_msgs (k TEXT NOT NULL, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, kind TEXT, body TEXT, is_caption INTEGER NOT NULL DEFAULT 0, kb TEXT, ts INTEGER NOT NULL, PRIMARY KEY (k, chat_id, message_id))`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_admin_msgs_ts ON admin_msgs(ts)`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_orders_exp ON orders(status, hidden, expires_at)`);
+  await ensureRep(env);
 }
 
 async function getSettings(env) {
@@ -1929,9 +2363,9 @@ const WELCOME =
   "اینجا می‌تونی سرویس V2ray بخری، سرویس‌هات رو ببینی و با دعوت دوستانت پورسانت بگیری.\n\n" +
   "🚀 اتصال پرسرعت و پایدار\n" +
   "💎 قیمت منصفانه\n\n" +
-  "👇 از دکمه‌های زیر شروع کن";
+  "👇 از دکمه‌های زیر شروع کن\n\n/start";
 
-function mainMenu(env, admin) {
+function mainMenu(env, admin, uid = 0) {
   const rows = [];
   if (env.WEBAPP_URL) rows.push([{ text: "🚀 دسترسی سریع (مینی‌اپ)", web_app: { url: env.WEBAPP_URL } }]);
   rows.push([{ text: "🆓 دریافت تست رایگان", callback_data: "menu:trial" }]);
@@ -1950,14 +2384,17 @@ function mainMenu(env, admin) {
   rows.push([{ text: "🔐 احراز هویت", callback_data: "menu:verify" }]);
   rows.push([{ text: "دریافت کد تأیید موقت برنامه", callback_data: "menu:appcode" }]);
   rows.push([{ text: "🎫 تیکت پشتیبانی", callback_data: "menu:tickets" }]);
+  if (uid && _repIds.has(uid)) rows.push([{ text: "👑 پنل نمایندگی", callback_data: "rep:panel" }]);
+  else rows.push([{ text: "🤝 درخواست نمایندگی", callback_data: "rep:apply" }]);
   if (admin) rows.push([{ text: "⚙️ پنل مدیریت", callback_data: "menu:admin" }]);
-  return { inline_keyboard: rows };
+  const visible = rows.map((r) => r.filter((b) => { const k = menuBtnKey(b); return !k || !_menuOff[k]; })).filter((r) => r.length);
+  return { inline_keyboard: visible };
 }
 
 async function sendStart(env, id) {
   const tmp = await send(env, id, "⏳", { reply_markup: { remove_keyboard: true } });
   if (tmp?.result?.message_id) await tg(env, "deleteMessage", { chat_id: id, message_id: tmp.result.message_id });
-  return send(env, id, WELCOME, { reply_markup: mainMenu(env, isAdmin(env, id)) });
+  return send(env, id, WELCOME, { reply_markup: mainMenu(env, isAdmin(env, id), id) });
 }
 
 // ---------- بررسی هویت ربات، قفل عضویت کانال، کد تأیید موقت برنامه و ممیزی ----------
@@ -2836,7 +3273,7 @@ async function adminApi(request, env, url, path) {
   if (path === "/api/admin/hub" && m === "GET") {
     const a = await apiAdminAuth(request, env, null);
     if (a.err) return J({ ok: false, error: a.err.error }, a.err.status);
-    if (!(a.roles.tickets || a.roles.users || a.roles.verify)) return J({ ok: false, error: "forbidden" }, 403);
+    if (!(a.roles.tickets || a.roles.users || a.roles.verify || a.roles.reps)) return J({ ok: false, error: "forbidden" }, 403);
     return J({ ok: true, roles: a.roles });
   }
 
@@ -2965,6 +3402,14 @@ async function adminApi(request, env, url, path) {
     return J({ ok: true });
   }
 
+  if (path === "/api/admin/reps" && (m === "GET" || m === "POST")) {
+    const a = await apiAdminAuth(request, env, "reps");
+    if (a.err) return J({ ok: false, error: a.err.error }, a.err.status);
+    if (m === "GET") return J({ ok: true, ...(await repAdminData(env)) });
+    const r = await repAdminAction(env, a.user.id, (await parse()) || {});
+    return J(r, r.ok ? 200 : 400);
+  }
+
   return null;
 }
 
@@ -3000,6 +3445,8 @@ async function userFromInitData(header, env) {
 
 async function handleUpdate(u, env) {
   await ensureSchema(env);
+  await refreshRepIds(env).catch(() => {});
+  await refreshMenuOff(env).catch(() => {});
   if (Number.isSafeInteger(u?.update_id)) {
     const dedup = await db(
       env,
@@ -3059,7 +3506,7 @@ async function onText(m, env) {
 
   if (cmd === "/cancel") {
     await clearState(env, id);
-    return send(env, id, "عملیات لغو شد.", { reply_markup: mainMenu(env, admin) });
+    return send(env, id, "عملیات لغو شد.", { reply_markup: mainMenu(env, admin, id) });
   }
 
   if (!isCmd) {
@@ -3069,7 +3516,7 @@ async function onText(m, env) {
     await clearState(env, id);
   }
 
-  if (cmd === "/menu") return send(env, id, WELCOME, { reply_markup: mainMenu(env, admin) });
+  if (cmd === "/menu") return send(env, id, WELCOME, { reply_markup: mainMenu(env, admin, id) });
   if (cmd === "/help") return send(env, id, admin ? ADMIN_HELP : USER_HELP);
   if (cmd === "/orders" || text === "📦 سفارش‌های من") return myOrders(env, id);
   if (cmd === "/wallet") return sendWallet(env, m.from);
@@ -3088,7 +3535,7 @@ async function onText(m, env) {
     if (cmd === "/setref") return quickSetRef(env, id, args.join(" "));
   }
 
-  return send(env, id, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, admin) });
+  return send(env, id, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, admin, id) });
 }
 
 async function onState(env, m, st, text) {
@@ -3112,9 +3559,11 @@ async function onState(env, m, st, text) {
   if (st.kind === "tknew") return ticketCreateFromText(env, m.from, text);
   if (st.kind === "tkreply") return ticketReplyFromText(env, m.from, st.payload, text, false);
   if (st.kind === "tkadm" && admin) return ticketReplyFromText(env, m.from, st.payload, text, true);
+  if (st.kind === "repform") return repFormText(env, m, st, text);
+  if (st.kind === "repadm" && id === superAdminId(env)) return repAdminText(env, m, st, text);
   if (st.kind === "tx") return cryptoTxid(env, m.from, st.payload, text);
   await clearState(env, id);
-  return send(env, id, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, admin) });
+  return send(env, id, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, admin, id) });
 }
 
 // ---------- کد تخفیف ----------
@@ -3189,10 +3638,10 @@ async function expireOldOrders(env, hours) {
 
 const randomCode = () => String((crypto.getRandomValues(new Uint32Array(1))[0] % 90000000) + 10000000);
 
-async function createOrder(env, from, planIdRaw, couponRaw, payWallet) {
+async function createOrder(env, from, planIdRaw, couponRaw, payWallet, opts = {}) {
   const s = await getSettings(env);
   await touchUser(env, from);
-  if (await limited(env, `order:${from.id}`, 6, 60)) return { error: "درخواست‌ها زیاد است. کمی صبر کن." };
+  if (!opts.skipRate && (await limited(env, `order:${from.id}`, 6, 60))) return { error: "درخواست‌ها زیاد است. کمی صبر کن." };
 
   const planId = toInt(planIdRaw);
   const plan = planId && (await db(env, "SELECT * FROM plans WHERE plan_id = ? AND active = 1", planId).first());
@@ -3201,8 +3650,12 @@ async function createOrder(env, from, planIdRaw, couponRaw, payWallet) {
 
   await expireOldOrders(env, Number(s.order_expiry_h));
 
-  let finalPrice = plan.price, couponCode = null, discount = 0;
-  if (couponRaw && String(couponRaw).trim()) {
+  let finalPrice = plan.price, couponCode = null, discount = 0, repDiscount = 0;
+  const rep = await getRep(env, from.id);
+  if (rep) {
+    if ((await repCapUsed(env, from.id)) >= rep.daily_limit) return { error: "سقف خرید روزانه نمایندگی شما تمام شده است" };
+    if (rep.discount > 0) { finalPrice = repUnitPrice(plan, rep); discount = plan.price - finalPrice; repDiscount = rep.discount; }
+  } else if (couponRaw && String(couponRaw).trim()) {
     const c = await validateCoupon(env, from.id, couponRaw, plan.price, plan.plan_id);
     if (c.error) return { error: c.error };
     finalPrice = c.final; discount = c.discount; couponCode = c.code;
@@ -3239,12 +3692,12 @@ async function createOrder(env, from, planIdRaw, couponRaw, payWallet) {
 
   // پرداخت مستقیم از کیف پول (مثلاً از مینی‌اپ)
   if (payWallet) {
-    const p = await payOrderWithWallet(env, from, orderId);
+    const p = await payOrderWithWallet(env, from, orderId, opts);
     if (!p.ok) {
       await db(env, "UPDATE orders SET status = 'cancelled' WHERE order_id = ? AND status = 'awaiting_receipt'", orderId).run();
       return { error: p.error };
     }
-    return { orderId, name, price, paid: true, delivered: p.delivered };
+    return { orderId, name, price, paid: true, delivered: p.delivered, finalPrice, discount, repDiscount };
   }
 
   const me = await db(env, "SELECT balance FROM users WHERE user_id = ?", from.id).first();
@@ -3258,19 +3711,19 @@ async function createOrder(env, from, planIdRaw, couponRaw, payWallet) {
   await send(env, from.id,
     "✅ سفارش ثبت شد.\n\n" +
     `🔢 کد پیگیری: ${orderId}\n📦 بسته: ${name}\n` +
-    (discount ? `🏷 کد تخفیف ${couponCode}: ${toman(discount)} تخفیف\n` : "") +
+    (discount ? (repDiscount ? `👑 تخفیف نمایندگی ${fa(repDiscount)}٪: ${toman(discount)}\n` : `🏷 کد تخفیف ${couponCode}: ${toman(discount)} تخفیف\n`) : "") +
     `💰 مبلغ: ${price}\n` +
     (await cardBlock(env, from.id)) +
     `\nحالا تصویر رسید پرداخت را همین‌جا به‌صورت عکس بفرست.${bal >= finalPrice ? "\nیا با دکمه‌ی زیر از کیف پولت پرداخت کن." : ""}\n⏳ این سفارش تا ${fa(s.order_expiry_h)} ساعت معتبر است.\n\n` +
     "⚠️ ثبت سفارش به‌تنهایی به معنی تأیید پرداخت نیست.",
     { reply_markup: { inline_keyboard: rows } }
   );
-  return { orderId, name, price };
+  return { orderId, name, price, finalPrice, discount, repDiscount };
 }
 
 // ---------- پرداخت با کیف پول ----------
 
-async function payOrderWithWallet(env, from, orderId) {
+async function payOrderWithWallet(env, from, orderId, opts = {}) {
   const o = await getOrder(env, orderId);
   if (!o || o.user_id !== from.id || o.status !== "awaiting_receipt") return { ok: false, error: "این سفارش قابل پرداخت نیست." };
   const amount = Number(o.price_amount) || 0;
@@ -3286,10 +3739,10 @@ async function payOrderWithWallet(env, from, orderId) {
     return { ok: false, error: "این سفارش دیگر قابل پرداخت نیست." };
   }
 
-  await send(env, from.id, `✅ سفارش ${orderId} با ${toman(amount)} از کیف پولت پرداخت شد.`);
+  if (!opts.quiet) await send(env, from.id, `✅ سفارش ${orderId} با ${toman(amount)} از کیف پولت پرداخت شد.`);
   const auto = await autoDeliver(env, orderId);
   if (!auto) {
-    await send(env, from.id, "⏳ لینک سرویس به‌زودی توسط مدیریت برایت ارسال می‌شود.");
+    if (!opts.quiet) await send(env, from.id, "⏳ لینک سرویس به‌زودی توسط مدیریت برایت ارسال می‌شود.");
     const fresh = await getOrder(env, orderId);
     await Promise.all(adminIds(env).map((a) => send(env, a,
       `💰 سفارش با کیف پول پرداخت شد و تحویل خودکار انجام نشد (انبار خالی یا خطای پنل)؛ لینک را دستی بفرست.\n\n${orderCaption(fresh)}`,
@@ -3443,7 +3896,7 @@ async function onReceipt(m, env) {
     "SELECT * FROM orders WHERE user_id = ? AND status = 'awaiting_receipt' ORDER BY created_at DESC LIMIT 10", id).all();
   const { results: tops } = await db(env,
     "SELECT * FROM topups WHERE user_id = ? AND status = 'awaiting_receipt' ORDER BY created_at DESC LIMIT 5", id).all();
-  if (!open.length && !tops.length) return send(env, id, "سفارش یا شارژ فعالی نداری (یا مهلتش تمام شده). اول یک سفارش ثبت کن یا از کیف پول شارژ بزن.", { reply_markup: mainMenu(env, isAdmin(env, id)) });
+  if (!open.length && !tops.length) return send(env, id, "سفارش یا شارژ فعالی نداری (یا مهلتش تمام شده). اول یک سفارش ثبت کن یا از کیف پول شارژ بزن.", { reply_markup: mainMenu(env, isAdmin(env, id), id) });
 
   const info = { kind: m.photo ? "photo" : "doc", id: file.file_id, uid: file.file_unique_id };
 
@@ -3558,6 +4011,7 @@ async function svcListView(env, userId, page, rows, title) {
   } else {
     kb.push([{ text: "📋 همه‌ی سرویس‌ها", callback_data: "sv:l:1" }]);
   }
+  if (!rows) kb.push([{ text: "🗑 پاک کردن همه سرویس‌ها از لیست", callback_data: "sv:clearall" }]);
   kb.push([{ text: "🔎 جستجوی کانفیگ", callback_data: "sv:s" }]);
   kb.push([{ text: "↩️ برگرد به منوی اصلی", callback_data: "menu:home" }]);
   return { text: title || "📦 یکی از سرویس هاتو انتخاب کن و مشخصات کاملش رو ببین :", kb: { inline_keyboard: kb } };
@@ -3635,6 +4089,15 @@ async function svcCallback(env, cb, act, arg) {
     await edit(await svcDetailView(env, o), true);
     return answer(env, cb);
   }
+  if (act === "clearall") {
+    await edit({ text: "🗑 همه‌ی سرویس‌ها از لیست پاک شوند؟\nسرویس‌ها قطع نمی‌شوند؛ فقط از لیست «سرویس‌های من» حذف می‌شوند.", kb: { inline_keyboard: [[{ text: "✅ آره، همه رو پاک کن", callback_data: "sv:clearY" }], [{ text: "❌ نه، برگرد", callback_data: "menu:orders" }]] } });
+    return answer(env, cb);
+  }
+  if (act === "clearY") {
+    const r = await db(env, "UPDATE orders SET hidden = 1 WHERE user_id = ? AND hidden = 0", id).run();
+    await answer(env, cb, "همه‌ی سرویس‌ها از لیست پاک شد.");
+    return send(env, id, "🗑 همه‌ی سرویس‌ها از لیست پاک شد.", { reply_markup: mainMenu(env, isAdmin(env, id), id) });
+  }
   return answer(env, cb, "درخواست نامعتبر است.", true);
 }
 
@@ -3690,6 +4153,13 @@ function editAny(env, cb, text, reply_markup) {
 }
 
 async function onCallback(cb, env) {
+  const key = MENU_CB_KEY[String(cb.data || "")];
+  if (key && (await menuKeyOff(env, key))) return answer(env, cb, "این بخش فعلاً غیرفعال است.", true);
+  const r = await onCallbackInner(cb, env);
+  await admSyncCb(cb, env, String(cb.data || "").slice(0, 64)).catch((e) => console.error("adm sync failed:", String(e)));
+  return r;
+}
+async function onCallbackInner(cb, env) {
   const id = cb.from.id;
   const data = String(cb.data || "").slice(0, 64);
   if (!cb.message) return answer(env, cb);
@@ -3703,6 +4173,11 @@ async function onCallback(cb, env) {
   }
   if (data.startsWith("ua:")) return userPanelCb(cb, env, data);
   if (data.startsWith("sa:")) return superCallback(cb, env, data);
+  if (data.startsWith("radm:")) return repAdminCallback(cb, env, data);
+  if (data.startsWith("rep:")) {
+    if (!isAdmin(env, id) && !(await requireChannelMember(env, id, cb))) return;
+    return repCallback(cb, env, data);
+  }
   if (!isAdmin(env, id)) return answer(env, cb, "دسترسی نداری.", true);
   if (data.startsWith("plan:")) return planCallback(cb, env, data);
   if (data.startsWith("ord:")) return orderCallback(cb, env, data);
@@ -3724,11 +4199,11 @@ async function onMenuCallback(cb, env, data) {
 
   if (data === "menu:new") {
     await answer(env, cb);
-    return send(env, id, WELCOME, { reply_markup: mainMenu(env, isAdmin(env, id)) });
+    return send(env, id, WELCOME, { reply_markup: mainMenu(env, isAdmin(env, id), id) });
   }
 
   if (data === "menu:home") {
-    await edit(WELCOME, mainMenu(env, isAdmin(env, id)));
+    await edit(WELCOME, mainMenu(env, isAdmin(env, id), id));
     return answer(env, cb);
   }
 
@@ -4178,7 +4653,7 @@ async function cardBlock(env, userId) {
 async function sendVerifyPrompt(env, id) {
   const u = await db(env, "SELECT verified, verify_status FROM users WHERE user_id = ?", id).first();
   if (u && (u.verified || u.verify_status)) return;
-  if (u && u.verified) return send(env, id, "✅ هویتت قبلاً تأیید شده است.", { reply_markup: mainMenu(env, isAdmin(env, id)) });
+  if (u && u.verified) return send(env, id, "✅ هویتت قبلاً تأیید شده است.", { reply_markup: mainMenu(env, isAdmin(env, id), id) });
   if (u && u.verify_status === "pending") return send(env, id, "⏳ درخواست احراز هویتت در انتظار بررسی است.");
   if (u && u.verify_status) return send(env, id, "⛔ درخواست احراز هویت تو قبلاً بررسی شده و دوباره ثبت نمی‌شود.");
   return send(env, id,
@@ -4199,7 +4674,7 @@ async function onContact(m, env) {
   await touchUser(env, m.from);
   const done = async (text) => {
     await send(env, id, text, { reply_markup: { remove_keyboard: true } });
-    return send(env, id, WELCOME, { reply_markup: mainMenu(env, admin) });
+    return send(env, id, WELCOME, { reply_markup: mainMenu(env, admin, id) });
   };
 
   const u = await db(env, "SELECT verified, verify_status FROM users WHERE user_id = ?", id).first();
@@ -4391,7 +4866,7 @@ async function sendDelivery(env, o, link) {
 async function trialClaim(env, from) {
   const s = await getSettings(env);
   if (s.trial_enabled !== "1") return { error: "تست رایگان فعلاً غیرفعال است." };
-  await touchUser(env, from);
+  if (from.id > 0) await touchUser(env, from);
   const mine = () => db(env, "SELECT COALESCE(st.link, t.link) AS link FROM trials t LEFT JOIN stock st ON st.id = t.stock_id WHERE t.user_id = ?", from.id).first();
 
   const prev = await mine();
@@ -4624,7 +5099,7 @@ async function ticketCallback(cb, env, arg, arg2) {
   }
   if (arg === "v") {
     const t = await getTicket(env, arg2);
-    if (!t || t.user_id !== id) return answer(env, cb, "این تیکت پیدا نشد.", true);
+    if (!t || (t.user_id !== id && !isAdmin(env, id))) return answer(env, cb, "این تیکت پیدا نشد.", true);
     const v = await ticketDetailView(env, t);
     await answer(env, cb);
     return send(env, id, v.text, { reply_markup: v.kb });
@@ -4664,6 +5139,7 @@ async function ticketReplyFromText(env, from, ticketId, text, isAdmin) {
     await db(env, "INSERT INTO ticket_messages (ticket_id, sender, text, created_at) VALUES (?, 'admin', ?, ?)", ticketId, text, ts).run();
     await db(env, "UPDATE tickets SET status = 'answered', updated_at = ? WHERE ticket_id = ?", ts, ticketId).run();
     await sendTicketAnswerToUser(env, ticketId, text);
+    await admSyncKey(env, `ticket:${ticketId}`, `✍️ پاسخ داده شد توسط ${from.first_name || from.id}`, "ticket-reply").catch(() => {});
     return send(env, from.id, `✅ پاسخ برای تیکت #${ticketId} ارسال شد.`);
   }
   const r = await ticketAddMessage(env, ticketId, from.id, text, "user");
@@ -4740,20 +5216,15 @@ async function broadcastCallback(cb, env, data) {
 
   if (action === "stop") {
     await db(env, "UPDATE broadcasts SET status = 'cancelled' WHERE id = ? AND status = 'sending'", b.id).run();
-    await tg(env, "editMessageText", { chat_id: chatId, message_id: msgId, text: await bcProgressText(env, b.id, "⏹ ارسال متوقف شد."), reply_markup: { inline_keyboard: [] } });
+    await bcProgressEdit(env, b.id, "⏹ ارسال متوقف شد.");
+    if (!(b.prog_chat_id === chatId && b.prog_msg_id === msgId)) await tg(env, "editMessageText", { chat_id: chatId, message_id: msgId, text: await bcProgressText(env, b.id, "⏹ ارسال متوقف شد."), reply_markup: { inline_keyboard: [] } });
     return answer(env, cb, "متوقف شد.");
   }
 
   if (action === "more") {
     if (b.status !== "sending") return answer(env, cb, b.status === "done" ? "ارسال تمام شده است." : "این ارسال فعال نیست.", true);
-    const r = await bcProcess(env, b.id);
-    if (r.busy) return answer(env, cb, "یک دسته همین الان در حال ارسال است؛ چند ثانیه بعد دوباره بزن.", true);
-    await tg(env, "editMessageText", {
-      chat_id: chatId, message_id: msgId,
-      text: await bcProgressText(env, b.id, r.done ? "✅ ارسال تمام شد." : "⏳ ارسال ادامه دارد."),
-      reply_markup: { inline_keyboard: r.done ? [] : bcKeyboard(b.id) },
-    });
-    return answer(env, cb, r.done ? "تمام شد." : "یک دسته ارسال شد.");
+    await bcKick(env, b.id, chatId);
+    return answer(env, cb, "ارسال خودکار ادامه دارد.");
   }
 
   if (action !== "go") return answer(env, cb, "درخواست نامعتبر است.", true);
@@ -4764,10 +5235,7 @@ async function broadcastCallback(cb, env, data) {
   if (!started.meta?.changes) return answer(env, cb, "این پیام قبلاً پردازش شده.", true);
   await tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
   await answer(env, cb, "شروع شد؛ وقتی تمام شد خبرت می‌کنم.");
-  const r = await bcProcess(env, b.id);
-  if (!r.done) {
-    await send(env, chatId, await bcProgressText(env, b.id, "⏳ ارسال شروع شد و به‌صورت دسته‌ای ادامه پیدا می‌کند."), { reply_markup: { inline_keyboard: bcKeyboard(b.id) } });
-  }
+  await bcKick(env, b.id, chatId);
 }
 
 // ارسال پیام همگانی: دسته‌ای و قابل‌ادامه
@@ -4776,7 +5244,7 @@ async function broadcastCallback(cb, env, data) {
 // روی پلن Paid می‌شود متغیر BROADCAST_CHUNK را بزرگ‌تر گذاشت (مثلاً 500).
 const bcChunkSize = (env) => {
   const n = Number(env.BROADCAST_CHUNK);
-  return Number.isInteger(n) && n >= 1 && n <= 5000 ? n : 35;
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, 90) : 40;
 };
 const bcSleep = (ms) => new Promise((res) => setTimeout(res, ms));
 const bcParseErrors = (s) => { try { const o = JSON.parse(s || "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; } };
@@ -4821,10 +5289,7 @@ async function bcProgressText(env, bid, head) {
   const left = await db(env, "SELECT COUNT(*) AS n FROM users WHERE user_id > ? AND bc_blocked = 0", b.last_user_id || 0).first();
   return `📢 پیام همگانی #${b.id}\n${head}\n\n✅ موفق: ${fa(b.sent)}\n❌ ناموفق: ${fa(b.failed)}\n⏳ باقی‌مانده: ${fa(b.status === "sending" ? left.n + bcParseIds(b.retry_ids).length : 0)} کاربر`;
 }
-const bcKeyboard = (id) => [[
-  { text: "▶️ ادامه همین حالا", callback_data: `bc:more:${id}` },
-  { text: "⏹ توقف", callback_data: `bc:stop:${id}` },
-]];
+const bcKeyboard = (id) => [[{ text: "⏹ توقف", callback_data: `bc:stop:${id}` }]];
 
 function bcFinalText(b, sent, failed, errs) {
   const lines = [`📢 پیام همگانی تمام شد.`, `✅ ارسال موفق: ${fa(sent)}`, `❌ ناموفق: ${fa(failed)}`];
@@ -4900,11 +5365,16 @@ async function bcProcess(env, bid) {
   if (!upd.meta?.changes) { // در حین ارسال لغو شده؛ فقط شمارنده‌ها ذخیره شوند
     await db(env, "UPDATE broadcasts SET sent = ?, failed = ?, last_user_id = ?, errors = ?, retry_ids = ?, updated_at = ?, lock_until = 0 WHERE id = ?",
       totalSent, totalFailed, last, JSON.stringify(errs), retryJson, now(), b.id).run();
+    await bcProgressEdit(env, b.id, "⏹ ارسال متوقف شد.");
     return { done: false, cancelled: true, sent: totalSent, failed: totalFailed, total: b.total || 0 };
   }
   if (done) {
-    const to = b.created_by || superAdminId(env); // ارسال از پنل وب: نتیجه برای ادمین اصلی می‌آید
-    if (to) await send(env, to, bcFinalText(b, totalSent, totalFailed, errs));
+    if (!(await bcProgressEdit(env, b.id, "✅ ارسال تمام شد."))) {
+      const to = b.created_by || superAdminId(env);
+      if (to) await send(env, to, bcFinalText(b, totalSent, totalFailed, errs));
+    }
+  } else {
+    await bcProgressEdit(env, b.id, "⏳ در حال ارسال…");
   }
   return { done, sent: totalSent, failed: totalFailed, total: b.total || 0 };
 }
@@ -4913,8 +5383,915 @@ async function bcProcess(env, bid) {
 async function bcTick(env) {
   await ensureSchema(env);
   const row = await db(env, "SELECT id FROM broadcasts WHERE status = 'sending' AND lock_until <= ? ORDER BY id LIMIT 1", Date.now()).first();
-  if (row) await bcProcess(env, row.id);
+  if (row) await bcContinue(env, row.id);
 }
+
+// پیام پیشرفت زنده را ویرایش می‌کند؛ در پایان ✅ و بدون دکمه می‌شود.
+// خروجی false یعنی پیام پیشرفت وجود ندارد/پاک شده و فرستنده باید خودش خبر بدهد.
+async function bcProgressEdit(env, bid, head) {
+  const b = await db(env, "SELECT * FROM broadcasts WHERE id = ?", bid).first().catch(() => null);
+  if (!b || !b.prog_chat_id || !b.prog_msg_id) return false;
+  const j = await tgInner(env, "editMessageText", {
+    chat_id: b.prog_chat_id, message_id: b.prog_msg_id,
+    text: await bcProgressText(env, bid, head),
+    reply_markup: { inline_keyboard: b.status === "sending" ? bcKeyboard(b.id) : [] },
+  });
+  if (!j.ok && /message to edit not found|message_id_invalid|chat not found/i.test(j.description || "")) {
+    await db(env, "UPDATE broadcasts SET prog_chat_id = NULL, prog_msg_id = NULL WHERE id = ?", bid).run().catch(() => {});
+    return false;
+  }
+  return !!j.ok;
+}
+
+// شروع/ازسرگیری ارسال: اگر پیام پیشرفت نیست می‌سازد، بعد یک دسته می‌فرستد و زنجیره را راه می‌اندازد.
+async function bcKick(env, bid, chatId) {
+  await ensureSchema(env);
+  const b = await db(env, "SELECT * FROM broadcasts WHERE id = ?", bid).first();
+  if (!b) return { done: false };
+  if (chatId && !b.prog_msg_id) {
+    const m = await send(env, chatId,
+      await bcProgressText(env, bid, "⏳ ارسال شروع شد و خودکار ادامه پیدا می‌کند."),
+      { reply_markup: { inline_keyboard: bcKeyboard(bid) } });
+    if (m?.result?.message_id) {
+      await db(env, "UPDATE broadcasts SET prog_chat_id = ?, prog_msg_id = ? WHERE id = ?",
+        chatId, m.result.message_id, bid).run();
+    }
+  }
+  return bcContinue(env, bid);
+}
+
+// یک دسته + زنجیره‌ی خودکار: اجرای بعدی از راه بایندینگ SELF (سرویس بایندینگ به همین Worker).
+// fetch عمومی به خود Worker زنجیره را راه نمی‌اندازد؛ حتماً SELF لازم است.
+// اگر SELF نباشد یا خطا بدهد، کران هر دقیقه (bcTick) ارسال را ادامه می‌دهد: ۴۰ نفر در دقیقه.
+async function bcContinue(env, bid) {
+  const r = await bcProcess(env, bid);
+  if (r.done || r.busy || r.cancelled) return r;
+  if (env.SELF && env.WEBHOOK_SECRET) {
+    try {
+      const res = await env.SELF.fetch("https://self/internal/bc-continue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-bc-secret": env.WEBHOOK_SECRET },
+        body: JSON.stringify({ id: bid }),
+      });
+      if (!res.ok) console.error("bc self-chain status:", res.status);
+    } catch (e) {
+      console.error("bc self-chain failed:", String(e));
+    }
+  }
+  return r;
+}
+
+// هر دقیقه: هشدار انقضا (۶ ساعت قبل، فقط یک‌بار)، پنهان‌کردن سرویس‌های منقضی از لیست،
+// و پاک‌سازی پیام‌های همگام‌سازی ادمین‌های قدیمی‌تر از ۷ روز.
+// سرویس قطع نمی‌شود؛ فقط از «سرویس‌های من» و مینی‌اپ (هر دو hidden = 0 را نشان می‌دهند) می‌رود.
+async function svcTick(env) {
+  await ensureSchema(env);
+  const t = now();
+  const soon = new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 19);
+
+  // هشدار: اول اتمیک علامت می‌خورد تا حتی با اجرای هم‌زمان کران، دوبار ارسال نشود
+  const { results: warn } = await db(env,
+    `SELECT order_id, user_id, plan_name, expires_at FROM orders
+     WHERE status = 'delivered' AND hidden = 0 AND expiry_warned = 0
+       AND expires_at IS NOT NULL AND expires_at > ? AND expires_at <= ?
+     ORDER BY expires_at LIMIT 20`, t, soon).all();
+  for (const o of warn) {
+    const claim = await db(env,
+      "UPDATE orders SET expiry_warned = 1 WHERE order_id = ? AND expiry_warned = 0", o.order_id).run();
+    if (!claim.meta?.changes) continue;
+    await send(env, o.user_id,
+      `⏰ سرویس ${svcName(o)}${o.plan_name ? ` (${o.plan_name})` : ""} حدود ۶ ساعت دیگر منقضی می‌شود.\n` +
+      `⏳ تاریخ انقضا: ${jdt(o.expires_at)}\n` +
+      `برای ادامه‌ی اتصال، قبل از انقضا یک سرویس جدید بخر.`,
+      { reply_markup: { inline_keyboard: [[{ text: "🛍 خرید سرویس", callback_data: "menu:buy" }]] } });
+  }
+
+  // پنهان‌سازی: تحویل‌شده‌ی منقضی + سفارش‌های منقضی/لغوشده‌ی هنوز قابل‌مشاهده
+  // expires_at خالی (بدون محدودیت زمانی) دست نمی‌خورد.
+  await db(env,
+    `UPDATE orders SET hidden = 1 WHERE hidden = 0 AND (
+       (status = 'delivered' AND expires_at IS NOT NULL AND expires_at <= ?)
+       OR status IN ('expired', 'cancelled')
+     )`, t).run();
+
+  // پیام‌های تصمیم‌گیری ادمین‌ها فقط ۷ روز نگه داشته می‌شوند
+  await db(env, "DELETE FROM admin_msgs WHERE ts < ?", Math.floor(Date.now() / 1000) - 7 * 86400).run();
+}
+
+
+// ---------- نمایندگی ----------
+// درخواست نمایندگی (برند/راه ارتباط/فروش تقریبی/توضیح) ← تأیید فقط ادمین اصلی ←
+// پنل نماینده: خرید گروهی از کیف پول با تخفیف نمایندگی (جای کد تخفیف)، سقف خرید روزانه،
+// آمار فروش و سهم، تست سهمیه‌ای. مدیریت نمایندگان: ربات + مینی‌اپ + پنل وب، فقط ادمین اصلی.
+
+const _repSchemas = new WeakSet();
+let _repIds = new Set(); // آیدی نمایندگان فعال برای mainMenu هم‌زمان (بدون کوئری)
+let _repIdsAt = 0;
+
+async function ensureRep(env) {
+  if (_repSchemas.has(env.DB)) return;
+  await repMigrate(env);
+  _repSchemas.add(env.DB);
+}
+
+async function repMigrate(env) {
+  const run = (sql) => env.DB.prepare(sql).run().catch((e) => console.error("rep migrate:", String(e), sql.slice(0, 80)));
+  await run(`CREATE TABLE IF NOT EXISTS rep_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, username TEXT, full_name TEXT, brand TEXT NOT NULL, contact TEXT NOT NULL, sales TEXT NOT NULL, note TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT, decided_by INTEGER, decided_at TEXT)`);
+  await run(`CREATE TABLE IF NOT EXISTS reps (user_id INTEGER PRIMARY KEY, brand TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '', discount INTEGER NOT NULL DEFAULT 0, daily_limit INTEGER NOT NULL DEFAULT 20, bulk_max INTEGER NOT NULL DEFAULT 10, active INTEGER NOT NULL DEFAULT 1, trial_enabled INTEGER NOT NULL DEFAULT 0, trial_limit INTEGER NOT NULL DEFAULT 0, trial_period TEXT NOT NULL DEFAULT 'forever', created_at TEXT, updated_at TEXT)`);
+  await addMissingColumns(env, "reps", {
+    discount: "INTEGER NOT NULL DEFAULT 0",
+    daily_limit: "INTEGER NOT NULL DEFAULT 20",
+    bulk_max: "INTEGER NOT NULL DEFAULT 10",
+    active: "INTEGER NOT NULL DEFAULT 1",
+    trial_enabled: "INTEGER NOT NULL DEFAULT 0",
+    trial_limit: "INTEGER NOT NULL DEFAULT 0",
+    trial_period: "TEXT NOT NULL DEFAULT 'forever'",
+  });
+  await run(`CREATE TABLE IF NOT EXISTS rep_trials (id INTEGER PRIMARY KEY AUTOINCREMENT, rep_user_id INTEGER NOT NULL, synthetic_id INTEGER, link TEXT, created_at TEXT)`);
+  await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_rep_req_pending ON rep_requests(user_id) WHERE status = 'pending'`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_rep_req_status ON rep_requests(status, created_at)`);
+  await run(`CREATE INDEX IF NOT EXISTS idx_rep_trials_rep ON rep_trials(rep_user_id, created_at)`);
+  await refreshRepIds(env, true).catch(() => {});
+}
+
+async function refreshRepIds(env, force = false) {
+  if (!force && Date.now() - _repIdsAt < 60000) return _repIds;
+  const { results } = await env.DB.prepare("SELECT user_id FROM reps WHERE active = 1").all();
+  _repIds = new Set(results.map((r) => r.user_id));
+  _repIdsAt = Date.now();
+  return _repIds;
+}
+
+// اعتبارسنجی فرم نمایندگی؛ خروجی مقدار تمیز است یا "" یعنی نامعتبر.
+// toEn همیشه رشته برمی‌گرداند (ارقام فارسی/عربی ← انگلیسی) و روی آن Number نمی‌زنیم.
+function repNameOk(raw) {
+  const s = toEn(String(raw ?? "")).replace(/\s+/g, " ").trim();
+  if (s.length < 3 || s.length > 40) return "";
+  if ((s.match(/[A-Za-z\u0600-\u06FF]/g) || []).length < 3) return "";
+  if (/https?:|www\.|t\.me|@/i.test(s)) return "";
+  if (/[^A-Za-z0-9\u0600-\u06FF\s\u200c.\-]/.test(s)) return "";
+  if (/(.)\1{3,}/.test(s.replace(/\s/g, ""))) return "";
+  return s;
+}
+
+function repContactOk(raw) {
+  const s = toEn(String(raw ?? "")).trim();
+  let m = s.match(/^@([A-Za-z][A-Za-z0-9_]{4,31})$/);
+  if (m) return "@" + m[1];
+  m = s.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z][A-Za-z0-9_]{4,31})\/?$/i);
+  if (m) return "@" + m[1];
+  m = s.replace(/[\s\-()]/g, "").match(/^(?:\+98|0098|98|0)?(9\d{9})$/);
+  if (m) return "0" + m[1];
+  if (s.length <= 80 && /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(s)) return s.toLowerCase();
+  return "";
+}
+
+const repSalesOk = (raw) => {
+  const s = cleanText(toEn(String(raw ?? "")), 60);
+  return s && /\d/.test(s) ? s : "";
+};
+
+async function getRep(env, uid) {
+  await ensureRep(env);
+  return db(env, "SELECT * FROM reps WHERE user_id = ? AND active = 1", uid).first();
+}
+
+const repDay = () => now().slice(0, 10);
+const repMonth = () => now().slice(0, 7);
+
+// خریدهای امروز نماینده که سقف روزانه را مصرف می‌کنند (لغو/منقضی/ردشده آزاد می‌شود)
+async function repCapUsed(env, uid) {
+  const r = await db(env,
+    "SELECT COUNT(*) AS n FROM orders WHERE user_id = ? AND substr(created_at, 1, 10) = ? AND status NOT IN ('cancelled','expired','rejected')",
+    uid, repDay()).first();
+  return r.n;
+}
+
+async function repStats(env, uid) {
+  await ensureRep(env);
+  const q = (where, ...a) => db(env,
+    `SELECT COUNT(*) AS n, COALESCE(SUM(price_amount), 0) AS sum FROM orders
+     WHERE user_id = ? AND status = 'delivered' ${where}`, uid, ...a).first();
+  const at = "substr(COALESCE(delivered_at, created_at), 1, ";
+  const [today, month, total, all] = await Promise.all([
+    q(`AND ${at}10) = ?`, repDay()),
+    q(`AND ${at}7) = ?`, repMonth()),
+    q(""),
+    db(env, "SELECT COUNT(*) AS n, COALESCE(SUM(price_amount), 0) AS sum FROM orders WHERE status = 'delivered'").first(),
+  ]);
+  return {
+    today, month, total, all,
+    share: total.n && all.n ? Math.round((total.n / all.n) * 1000) / 10 : 0,
+    share_sum: total.sum && all.sum ? Math.round((total.sum / all.sum) * 1000) / 10 : 0,
+  };
+}
+
+const repUnitPrice = (plan, rep) =>
+  Math.max(plan.price - Math.floor((plan.price * rep.discount) / 100), Math.min(plan.price, 1000));
+
+// ثبت درخواست نمایندگی (مشترک ربات و مینی‌اپ) + اطلاع به همه‌ی ادمین‌ها
+async function repApply(env, from, f) {
+  await ensureRep(env);
+  await touchUser(env, from);
+  if (await getRep(env, from.id)) return { error: "تو همین الان نماینده‌ای؛ از «👑 پنل نمایندگی» استفاده کن." };
+  const brand = repNameOk(f?.brand);
+  if (!brand) return { error: "نام برند معتبر نیست (۳ تا ۴۰ حرف، بدون لینک و نشانه).", field: "brand" };
+  const contact = repContactOk(f?.contact);
+  if (!contact) return { error: "راه ارتباط معتبر نیست؛ @آیدی تلگرام، لینک t.me، موبایل یا ایمیل بفرست.", field: "contact" };
+  const sales = repSalesOk(f?.sales);
+  if (!sales) return { error: "فروش تقریبی را با عدد بنویس (مثلاً: ماهی ۲۰ تا).", field: "sales" };
+  const note = cleanText(f?.note || "", 300);
+  const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ").slice(0, 100);
+  let id;
+  try {
+    const r = await db(env,
+      "INSERT INTO rep_requests (user_id, username, full_name, brand, contact, sales, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+      from.id, from.username || null, fullName, brand, contact, sales, note || null, now()).run();
+    id = r.meta.last_row_id;
+  } catch (e) {
+    if (/UNIQUE|constraint/i.test(String(e))) return { error: "درخواست نمایندگی‌ات همین الان در انتظار بررسی است." };
+    throw e;
+  }
+  const text =
+    `🤝 درخواست نمایندگی جدید #${id}\n\n` +
+    `👤 ${fullName || "—"}${from.username ? " (@" + from.username + ")" : ""} · ${from.id}\n` +
+    `🏷 برند: ${brand}\n📞 راه ارتباط: ${contact}\n📈 فروش تقریبی: ${sales}` +
+    (note ? `\n📝 توضیح: ${note}` : "") +
+    `\n\nتأیید/رد فقط با ادمین اصلی است؛ پیش‌فرض‌ها: تخفیف ۰٪، سقف روزانه ۲۰، خرید گروهی حداکثر ۱۰.`;
+  await Promise.all(adminIds(env).map((a) => send(env, a, text, {
+    reply_markup: { inline_keyboard: [[
+      { text: "✅ تأیید نمایندگی", callback_data: `radm:reqok:${id}` },
+      { text: "❌ رد درخواست", callback_data: `radm:reqno:${id}` },
+    ]] },
+  }).catch(() => {})));
+  return { ok: true, id };
+}
+
+// تأیید/رد درخواست؛ actor = 0 یعنی پنل وب (معادل ادمین اصلی)
+async function repDecide(env, actor, reqId, approve) {
+  await ensureRep(env);
+  if (actor !== 0 && actor !== superAdminId(env)) return { ok: false, error: "تأیید نمایندگی فقط با ادمین اصلی است." };
+  const req = await db(env, "SELECT * FROM rep_requests WHERE id = ?", toInt(reqId)).first();
+  if (!req) return { ok: false, error: "درخواست پیدا نشد." };
+  const r = await db(env,
+    "UPDATE rep_requests SET status = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+    approve ? "approved" : "rejected", actor, now(), req.id).run();
+  if (!r.meta?.changes) return { ok: false, error: "این درخواست قبلاً بررسی شده است." };
+  if (approve) {
+    // پیش‌فرض‌ها ۰٪ / ۲۰ / ۱۰؛ اگر قبلاً نماینده بوده و حذف شده، تنظیمات قبلی‌اش می‌ماند
+    await db(env,
+      `INSERT INTO reps (user_id, brand, contact, discount, daily_limit, bulk_max, active, trial_enabled, trial_limit, trial_period, created_at, updated_at)
+       VALUES (?, ?, ?, 0, 20, 10, 1, 0, 0, 'forever', ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET brand = excluded.brand, contact = excluded.contact, active = 1, updated_at = excluded.updated_at`,
+      req.user_id, req.brand, req.contact, now(), now()).run();
+    await refreshRepIds(env, true).catch(() => {});
+    await send(env, req.user_id,
+      "🎉 درخواست نمایندگی‌ات تأیید شد!\n\nاز منوی اصلی «👑 پنل نمایندگی» را بزن: خرید گروهی از کیف پول، آمار فروش و سهمت آنجاست.\nتخفیف نمایندگی روی همه‌ی خریدهایت خودکار اعمال می‌شود و جای کد تخفیف را می‌گیرد.").catch(() => {});
+  } else {
+    await send(env, req.user_id, "❌ درخواست نمایندگی‌ات تأیید نشد. اگر اشتباه شده، با پشتیبانی تماس بگیر.").catch(() => {});
+  }
+  return { ok: true, approved: !!approve, user_id: req.user_id };
+}
+
+const repInt = (v, min, max) => {
+  if (v === undefined || v === null || String(v).trim() === "") return undefined;
+  const n = toInt(v);
+  return n === null || n < min || n > max ? null : n;
+};
+
+// ویرایش تنظیمات نماینده (تخفیف/سقف روزانه/سقف خرید گروهی/فعال)؛ فقط فیلدهای فرستاده‌شده
+async function repUpdate(env, actor, uid, f) {
+  await ensureRep(env);
+  if (actor !== 0 && actor !== superAdminId(env)) return { ok: false, error: "تغییر تنظیمات نماینده فقط با ادمین اصلی است." };
+  const target = toInt(uid);
+  if (!target || !(await db(env, "SELECT user_id FROM reps WHERE user_id = ?", target).first()))
+    return { ok: false, error: "نماینده پیدا نشد." };
+  const vals = {
+    discount: repInt(f?.discount, 0, 90),
+    daily_limit: repInt(f?.daily_limit, 0, 1000),
+    bulk_max: repInt(f?.bulk_max, 1, 20),
+    active: f?.active === undefined ? undefined : (f.active === true || f.active === 1 || f.active === "1" ? 1 : 0),
+  };
+  const sets = [], args = [];
+  for (const [k, v] of Object.entries(vals)) {
+    if (v === null) return { ok: false, error: "مقدار نامعتبر است (تخفیف ۰ تا ۹۰، سقف روزانه ۰ تا ۱۰۰۰، خرید گروهی ۱ تا ۲۰)." };
+    if (v !== undefined) { sets.push(`${k} = ?`); args.push(v); }
+  }
+  if (!sets.length) return { ok: false, error: "چیزی برای ذخیره نیست." };
+  await db(env, `UPDATE reps SET ${sets.join(", ")}, updated_at = ? WHERE user_id = ?`, ...args, now(), target).run();
+  await refreshRepIds(env, true).catch(() => {});
+  return { ok: true, rep: await db(env, "SELECT * FROM reps WHERE user_id = ?", target).first() };
+}
+
+// تنظیم تست سهمیه‌ای نماینده: اجازه گرفتن تست + تعداد + دوره‌ی سهمیه
+async function repTrialUpdate(env, actor, uid, f) {
+  await ensureRep(env);
+  if (actor !== 0 && actor !== superAdminId(env)) return { ok: false, error: "تغییر تنظیمات تست فقط با ادمین اصلی است." };
+  const target = toInt(uid);
+  if (!target || !(await db(env, "SELECT user_id FROM reps WHERE user_id = ?", target).first()))
+    return { ok: false, error: "نماینده پیدا نشد." };
+  const limit = repInt(f?.trial_limit, 0, 1000);
+  if (limit === null) return { ok: false, error: "تعداد تست مجاز باید بین ۰ تا ۱۰۰۰ باشد." };
+  const period = f?.trial_period === undefined ? undefined : String(f.trial_period);
+  if (period !== undefined && !["forever", "daily", "monthly"].includes(period))
+    return { ok: false, error: "دوره‌ی سهمیه‌ی تست نامعتبر است." };
+  const sets = [], args = [];
+  if (f?.trial_enabled !== undefined) {
+    sets.push("trial_enabled = ?");
+    args.push(f.trial_enabled === true || f.trial_enabled === 1 || f.trial_enabled === "1" ? 1 : 0);
+  }
+  if (limit !== undefined) { sets.push("trial_limit = ?"); args.push(limit); }
+  if (period !== undefined) { sets.push("trial_period = ?"); args.push(period); }
+  if (!sets.length) return { ok: false, error: "چیزی برای ذخیره نیست." };
+  await db(env, `UPDATE reps SET ${sets.join(", ")}, updated_at = ? WHERE user_id = ?`, ...args, now(), target).run();
+  return { ok: true, rep: await db(env, "SELECT * FROM reps WHERE user_id = ?", target).first() };
+}
+
+async function repDelete(env, actor, uid) {
+  await ensureRep(env);
+  if (actor !== 0 && actor !== superAdminId(env)) return { ok: false, error: "حذف نماینده فقط با ادمین اصلی است." };
+  const target = toInt(uid);
+  const r = target && (await db(env, "DELETE FROM reps WHERE user_id = ?", target).run());
+  if (!r?.meta?.changes) return { ok: false, error: "نماینده پیدا نشد." };
+  await refreshRepIds(env, true).catch(() => {});
+  await send(env, target, "ℹ️ نمایندگی تو توسط مدیریت حذف شد. سرویس‌ها و موجودی کیف پولت سر جایش است؛ خرید بعدی مثل کاربر عادی حساب می‌شود.").catch(() => {});
+  return { ok: true };
+}
+
+// پیام همگانی فقط برای نمایندگان فعال (متن ساده؛ برای تعداد زیاد سقف ساب‌ریکوئست را ببین)
+async function repBroadcast(env, actor, text) {
+  await ensureRep(env);
+  if (actor !== 0 && actor !== superAdminId(env)) return { ok: false, error: "ارسال به نمایندگان فقط با ادمین اصلی است." };
+  const body = String(text || "").trim();
+  if (!body || body.length > 3500) return { ok: false, error: "متن پیام خالی یا خیلی طولانی است (حداکثر ۳۵۰۰ کاراکتر)." };
+  const { results } = await env.DB.prepare("SELECT user_id FROM reps WHERE active = 1 ORDER BY user_id").all();
+  let sent = 0, failed = 0;
+  for (let i = 0; i < results.length; i += 10) {
+    const batch = results.slice(i, i + 10);
+    const rs = await Promise.all(batch.map((x) =>
+      send(env, x.user_id, `📢 پیام مدیریت برای نمایندگان:\n\n${body}`).catch(() => ({ ok: false }))));
+    for (const r of rs) r?.ok ? sent++ : failed++;
+    if (i + 10 < results.length) await bcSleep(350);
+  }
+  return { ok: true, sent, failed, total: results.length };
+}
+
+async function repAdminData(env) {
+  await ensureRep(env);
+  const [reqs, reps] = await Promise.all([
+    env.DB.prepare("SELECT * FROM rep_requests WHERE status = 'pending' ORDER BY created_at LIMIT 50").all(),
+    env.DB.prepare(
+      `SELECT r.*, u.full_name AS name, u.username, u.balance FROM reps r
+       LEFT JOIN users u ON u.user_id = r.user_id ORDER BY r.created_at`).all(),
+  ]);
+  const items = [];
+  for (const rep of reps.results) items.push({ ...rep, stats: await repStats(env, rep.user_id) });
+  for (const it of items) { it.today = it.stats.today.n; it.month = it.stats.month.n; it.total = it.stats.total.n; it.share = it.stats.share; }
+  return { requests: reqs.results, pending: reqs.results, reps: items };
+}
+
+// عملیات مشترک مدیریت نمایندگان: ربات، مینی‌اپ و پنل وب
+// decide: {id=شماره درخواست, approve} | update/delete/trialupdate: {id=آیدی نماینده, ...} | bcast: {text}
+async function repAdminAction(env, actor, body) {
+  const a = String(body?.action || "");
+  if (a === "decide") return repDecide(env, actor, body.id, body.approve === true || body.approve === 1 || body.approve === "1");
+  if (a === "update") return repUpdate(env, actor, body.id ?? body.user_id, body);
+  if (a === "trialupdate") return repTrialUpdate(env, actor, body.id ?? body.user_id, body);
+  if (a === "delete") return repDelete(env, actor, body.id ?? body.user_id);
+  if (a === "bcast") return repBroadcast(env, actor, body.text);
+  return { ok: false, error: "عملیات نامعتبر است." };
+}
+
+// خرید گروهی نماینده از کیف پول: حلقه‌ی ترتیبی روی createOrder (سقف روزانه داخل خودش است)
+async function repBulkBuy(env, from, planIdRaw, qtyRaw) {
+  const rep = await getRep(env, from.id);
+  if (!rep) return { error: "نماینده نیستی." };
+  const qty = toInt(qtyRaw);
+  if (!qty || qty < 1) return { error: "تعداد معتبر نیست." };
+  if (qty > rep.bulk_max) return { error: `حداکثر خرید هم‌زمان ${fa(rep.bulk_max)} عدد است.` };
+  const used = await repCapUsed(env, from.id);
+  if (used + qty > rep.daily_limit)
+    return { error: `سقف خرید روزانه نمایندگی شما تمام شده است (باقی‌مانده‌ی امروز: ${fa(Math.max(0, rep.daily_limit - used))} عدد).` };
+  const planId = toInt(planIdRaw);
+  const plan = planId && (await db(env, "SELECT * FROM plans WHERE plan_id = ? AND active = 1", planId).first());
+  const cat = plan && (await getCategory(env, plan.category));
+  if (!plan || !cat || !cat.active) return { error: "بسته‌ی انتخاب‌شده معتبر نیست یا دیگر فعال نیست." };
+  const unit = repUnitPrice(plan, rep);
+  const me = await db(env, "SELECT balance FROM users WHERE user_id = ?", from.id).first();
+  if ((me?.balance || 0) < unit * qty)
+    return { error: `موجودی کیف پول کافی نیست. مبلغ کل ${toman(unit * qty)} و موجودی تو ${toman(me?.balance || 0)} است.` };
+  const orders = [];
+  let error = "";
+  for (let i = 0; i < qty; i++) {
+    const r = await createOrder(env, from, plan.plan_id, null, true, { skipRate: true, quiet: true });
+    if (r.error) { error = r.error; break; }
+    const o = await getOrder(env, r.orderId);
+    orders.push({ id: r.orderId, name: r.name, price: r.price, final: r.finalPrice, delivered: !!r.delivered, link: o?.status === "delivered" ? o.subscription_link : null });
+  }
+  return {
+    ok: !error, error: error || undefined, orders, unit,
+    total: orders.reduce((s, o) => s + (o.final || 0), 0),
+  };
+}
+
+// ---------- تست سهمیه‌ای نماینده ----------
+async function repTrialInfo(env, rep) {
+  if (!rep) return null;
+  const where = rep.trial_period === "daily" ? "AND substr(created_at, 1, 10) = ?"
+    : rep.trial_period === "monthly" ? "AND substr(created_at, 1, 7) = ?" : "";
+  const arg = rep.trial_period === "daily" ? repDay() : rep.trial_period === "monthly" ? repMonth() : null;
+  const r = await db(env,
+    `SELECT COUNT(*) AS n FROM rep_trials WHERE rep_user_id = ? AND link IS NOT NULL ${where}`,
+    rep.user_id, ...(arg ? [arg] : [])).first();
+  return {
+    enabled: !!rep.trial_enabled, limit: rep.trial_limit, period: rep.trial_period,
+    used: r.n, remaining: rep.trial_enabled ? Math.max(0, rep.trial_limit - r.n) : 0,
+  };
+}
+
+const REP_PERIOD_FA = { forever: "همیشگی", daily: "روزانه", monthly: "ماهانه" };
+
+// هر تست با آیدی مصنوعی منفی (-rep_trials.id) از trialClaim گرفته می‌شود تا
+// محدودیت «هر نفر یک تست» و مسیر انبار/پنل دست نخورد؛ سهمیه این‌جا کنترل می‌شود.
+async function repTrialClaim(env, from, qtyRaw) {
+  const rep = await getRep(env, from.id);
+  if (!rep) return { error: "نماینده نیستی." };
+  const info = await repTrialInfo(env, rep);
+  if (!info.enabled || !info.limit) return { error: "گرفتن تست برای نمایندگی تو فعال نیست." };
+  const qty = toInt(qtyRaw);
+  if (!qty || qty < 1) return { error: "تعداد معتبر نیست." };
+  if (qty > info.remaining)
+    return { error: `سهمیه‌ی تستت تمام شده است (باقی‌مانده: ${fa(info.remaining)} از ${fa(info.limit)}، دوره: ${REP_PERIOD_FA[info.period]}).` };
+  if (await limited(env, `repTrial:${from.id}`, 5, 60)) return { error: "درخواست‌ها زیاد است. کمی صبر کن." };
+  const links = [];
+  let error = "";
+  for (let i = 0; i < qty; i++) {
+    const ins = await db(env, "INSERT INTO rep_trials (rep_user_id, created_at) VALUES (?, ?)", from.id, now()).run();
+    const rid = ins.meta.last_row_id;
+    const synth = -rid;
+    await db(env, "UPDATE rep_trials SET synthetic_id = ? WHERE id = ?", synth, rid).run();
+    let r;
+    try {
+      r = await trialClaim(env, { id: synth, username: from.username || null, first_name: rep.brand || "نماینده", last_name: "" });
+    } catch (e) {
+      await db(env, "DELETE FROM rep_trials WHERE id = ?", rid).run();
+      throw e;
+    }
+    if (r.error || !r.link) {
+      await db(env, "DELETE FROM rep_trials WHERE id = ?", rid).run(); // سهمیه مصرف نشد
+      error = r.error || "تست در دسترس نیست.";
+      break;
+    }
+    await db(env, "UPDATE rep_trials SET link = ? WHERE id = ?", r.link, rid).run();
+    links.push(r.link);
+  }
+  const after = await repTrialInfo(env, rep);
+  return { ok: !error, error: error || undefined, links, remaining: after.remaining };
+}
+
+// ---------- فرم درخواست نمایندگی (ربات؛ ۴ فیلد، توضیح قابل رد کردن) ----------
+const REP_FORM_PROMPTS = {
+  1: "🤝 درخواست نمایندگی\n\n۱ از ۴ — نام برندت را بفرست (۳ تا ۴۰ حرف، بدون لینک).\nبرای انصراف: /cancel",
+  2: "۲ از ۴ — راه ارتباطت را بفرست: @آیدی تلگرام، لینک t.me، شماره موبایل یا ایمیل.",
+  3: "۳ از ۴ — فروش تقریبی‌ات چقدر است؟ با عدد بنویس (مثلاً: ماهی ۲۰ تا).",
+  4: "۴ از ۴ — اگر توضیحی داری بفرست، وگرنه دکمه‌ی «رد کردن» را بزن.",
+};
+
+async function repFormStart(env, from) {
+  if (await getRep(env, from.id)) return repPanel(env, from);
+  await ensureRep(env);
+  const pend = await db(env, "SELECT id FROM rep_requests WHERE user_id = ? AND status = 'pending'", from.id).first();
+  if (pend) return send(env, from.id, "⏳ درخواست نمایندگی‌ات در انتظار بررسی مدیریت است؛ نتیجه همین‌جا خبر داده می‌شود.");
+  await setState(env, from.id, "repform", JSON.stringify({ step: 1 }));
+  return send(env, from.id, REP_FORM_PROMPTS[1]);
+}
+
+async function repFormFinish(env, from, f) {
+  await clearState(env, from.id);
+  const r = await repApply(env, from, f);
+  if (r.error) return send(env, from.id, r.error, { reply_markup: mainMenu(env, isAdmin(env, from.id), from.id) });
+  return send(env, from.id, "✅ درخواست نمایندگی‌ات ثبت شد و برای مدیریت ارسال شد.\nنتیجه‌ی بررسی همین‌جا بهت خبر داده می‌شود.",
+    { reply_markup: mainMenu(env, isAdmin(env, from.id), from.id) });
+}
+
+async function repFormText(env, m, st, text) {
+  const from = m.from;
+  let f;
+  try { f = JSON.parse(st.payload || "{}"); } catch { f = { step: 1 }; }
+  const again = (msg) => send(env, from.id, `${msg}\n\n${REP_FORM_PROMPTS[f.step] || ""}`,
+    f.step === 4 ? { reply_markup: { inline_keyboard: [[{ text: "⏭ رد کردن توضیح", callback_data: "rep:skip" }]] } } : {});
+  if (f.step === 1) {
+    const brand = repNameOk(text);
+    if (!brand) return again("نام برند معتبر نیست (۳ تا ۴۰ حرف، حداقل ۳ حرف، بدون لینک و نشانه‌ی اضافه).");
+    f = { step: 2, brand };
+  } else if (f.step === 2) {
+    const contact = repContactOk(text);
+    if (!contact) return again("راه ارتباط معتبر نیست؛ @آیدی تلگرام، لینک t.me، موبایل (۰۹…) یا ایمیل بفرست.");
+    f = { ...f, step: 3, contact };
+  } else if (f.step === 3) {
+    const sales = repSalesOk(text);
+    if (!sales) return again("فروش تقریبی را با عدد بنویس (مثلاً: ماهی ۲۰ تا).");
+    f = { ...f, step: 4, sales };
+    await setState(env, from.id, "repform", JSON.stringify(f));
+    return send(env, from.id, REP_FORM_PROMPTS[4],
+      { reply_markup: { inline_keyboard: [[{ text: "⏭ رد کردن توضیح", callback_data: "rep:skip" }]] } });
+  } else if (f.step === 4) {
+    return repFormFinish(env, from, { ...f, note: text.trim() === "-" ? "" : text });
+  } else {
+    await clearState(env, from.id);
+    return send(env, from.id, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, isAdmin(env, from.id), from.id) });
+  }
+  await setState(env, from.id, "repform", JSON.stringify(f));
+  return send(env, from.id, REP_FORM_PROMPTS[f.step]);
+}
+
+// ---------- پنل نماینده (ربات) ----------
+async function repPanelView(env, from) {
+  const rep = await getRep(env, from.id);
+  if (!rep) return null;
+  const [stats, used, me, trial] = await Promise.all([
+    repStats(env, from.id), repCapUsed(env, from.id),
+    db(env, "SELECT balance FROM users WHERE user_id = ?", from.id).first(),
+    repTrialInfo(env, rep),
+  ]);
+  const text =
+    `👑 پنل نمایندگی${rep.brand ? " · " + rep.brand : ""}\n\n` +
+    `🏷 تخفیف نمایندگی: ${fa(rep.discount)}٪ (روی همه‌ی خریدها، جای کد تخفیف)\n` +
+    `💰 موجودی کیف پول: ${toman(me?.balance || 0)}\n` +
+    `🧾 خرید امروز: ${fa(used)} از سقف ${fa(rep.daily_limit)} (باقی‌مانده ${fa(Math.max(0, rep.daily_limit - used))})\n` +
+    `📦 خرید گروهی: حداکثر ${fa(rep.bulk_max)} عدد در هر بار\n` +
+    (trial.enabled ? `🎁 تست سهمیه‌ای: ${fa(trial.remaining)} باقی‌مانده از ${fa(trial.limit)} (${REP_PERIOD_FA[trial.period]})\n` : "") +
+    `\n📊 آمار فروش (تحویل‌شده)\n` +
+    `امروز: ${fa(stats.today.n)} عدد · ${toman(stats.today.sum)}\n` +
+    `این ماه: ${fa(stats.month.n)} عدد · ${toman(stats.month.sum)}\n` +
+    `کل: ${fa(stats.total.n)} عدد · ${toman(stats.total.sum)}\n` +
+    `سهم تو از فروش کل: ${fa(stats.share)}٪ تعداد · ${fa(stats.share_sum)}٪ مبلغ`;
+  const rows = [
+    [{ text: "🛒 خرید گروهی از کیف پول", callback_data: "rep:bulk" }],
+    [{ text: "🛍 خرید تکی (با تخفیف نمایندگی)", callback_data: "menu:buy" }],
+  ];
+  if (trial.enabled && trial.limit) rows.push([{ text: `🎁 گرفتن تست (${fa(trial.remaining)} باقی‌مانده)`, callback_data: "rep:trial" }]);
+  rows.push([{ text: "💰 کیف پول و شارژ", callback_data: "menu:wallet" }, { text: "🔄 بروزرسانی", callback_data: "rep:panel" }]);
+  rows.push([{ text: "↩️ منوی اصلی", callback_data: "menu:home" }]);
+  return { text, kb: { inline_keyboard: rows } };
+}
+
+async function repPanel(env, from) {
+  const v = await repPanelView(env, from);
+  if (!v) return repFormStart(env, from);
+  return send(env, from.id, v.text, { reply_markup: v.kb });
+}
+
+const repQtyRows = (max, cb) => {
+  const rows = [];
+  for (let i = 1; i <= max; i += 5)
+    rows.push(Array.from({ length: Math.min(5, max - i + 1) }, (_, k) => ({ text: fa(i + k), callback_data: cb(i + k) })));
+  return rows;
+};
+
+async function repCallback(cb, env, data) {
+  const from = cb.from, id = from.id;
+  const parts = data.split(":");
+  const act = parts[1];
+  const edit = (text, kb) => editAny(env, cb, text, kb);
+
+  if (act === "apply") { await answer(env, cb); return repFormStart(env, from); }
+  if (act === "skip") {
+    const st = await getState(env, id);
+    if (!st || st.kind !== "repform") return answer(env, cb, "فرمی در جریان نیست.", true);
+    let f; try { f = JSON.parse(st.payload || "{}"); } catch { f = {}; }
+    if (f.step !== 4) return answer(env, cb, "اول فیلدهای قبلی را کامل کن.", true);
+    await answer(env, cb);
+    return repFormFinish(env, from, { ...f, note: "" });
+  }
+  if (act === "panel") {
+    const v = await repPanelView(env, from);
+    if (!v) { await answer(env, cb); return repFormStart(env, from); }
+    await edit(v.text, v.kb);
+    return answer(env, cb);
+  }
+
+  const rep = await getRep(env, id);
+  if (!rep) return answer(env, cb, "نماینده نیستی؛ اول درخواست نمایندگی بده.", true);
+
+  if (act === "bulk") {
+    const cats = await getCategories(env, true);
+    const rows = cats.map((c) => [{ text: catLabel(c), callback_data: `rep:cat:${c.key}` }]);
+    rows.push([{ text: "↩️ پنل نمایندگی", callback_data: "rep:panel" }]);
+    await edit("🛒 خرید گروهی\nنوع سرویس را انتخاب کن:", { inline_keyboard: rows });
+    return answer(env, cb);
+  }
+  if (act === "cat") {
+    const cat = await getCategory(env, parts[2]);
+    if (!cat || !cat.active) return answer(env, cb, "این دسته دیگر موجود نیست.", true);
+    const { results } = await db(env, "SELECT * FROM plans WHERE category = ? AND active = 1 ORDER BY unlimited, gb, days", cat.key).all();
+    const rows = results.map((p) => [{
+      text: `${planBadge(p)}${planTitle(p)} · ${fa(repUnitPrice(p, rep))} تومان${rep.discount ? " (با تخفیف نمایندگی)" : ""}`,
+      callback_data: `rep:plan:${p.plan_id}`,
+    }]);
+    rows.push([{ text: "↩️ بازگشت", callback_data: "rep:bulk" }]);
+    await edit(`🛒 خرید گروهی · ${catLabel(cat)}\nبسته را انتخاب کن:`, { inline_keyboard: rows });
+    return answer(env, cb);
+  }
+  if (act === "plan") {
+    const plan = await db(env, "SELECT * FROM plans WHERE plan_id = ? AND active = 1", toInt(parts[2])).first();
+    if (!plan) return answer(env, cb, "این بسته دیگر موجود نیست.", true);
+    const left = rep.daily_limit - (await repCapUsed(env, id));
+    if (left <= 0) return answer(env, cb, "سقف خرید روزانه نمایندگی شما تمام شده است", true);
+    const max = Math.min(rep.bulk_max, left);
+    const rows = repQtyRows(max, (q) => `rep:buy:${plan.plan_id}:${q}`);
+    rows.push([{ text: "↩️ بازگشت", callback_data: `rep:cat:${plan.category}` }]);
+    await edit(`📦 ${planTitle(plan)}\n💰 قیمت هر عدد برای تو: ${toman(repUnitPrice(plan, rep))}${rep.discount ? ` (قیمت عادی ${toman(plan.price)})` : ""}\nچند عدد؟ (حداکثر ${fa(max)})`,
+      { inline_keyboard: rows });
+    return answer(env, cb);
+  }
+  if (act === "buy") {
+    const plan = await db(env, "SELECT * FROM plans WHERE plan_id = ? AND active = 1", toInt(parts[2])).first();
+    const qty = toInt(parts[3]);
+    if (!plan || !qty) return answer(env, cb, "درخواست نامعتبر است.", true);
+    const unit = repUnitPrice(plan, rep);
+    const me = await db(env, "SELECT balance FROM users WHERE user_id = ?", id).first();
+    await edit(
+      `🛒 تأیید خرید گروهی\n\n📦 ${planTitle(plan)} × ${fa(qty)}\n💰 هر عدد: ${toman(unit)}\n🧾 مبلغ کل از کیف پول: ${toman(unit * qty)}\n💳 موجودی تو: ${toman(me?.balance || 0)}`,
+      { inline_keyboard: [
+        [{ text: "✅ پرداخت از کیف پول و تحویل", callback_data: `rep:go:${plan.plan_id}:${qty}` }],
+        [{ text: "↩️ بازگشت", callback_data: `rep:plan:${plan.plan_id}` }],
+      ] });
+    return answer(env, cb);
+  }
+  if (act === "go") {
+    await answer(env, cb, "در حال خرید و تحویل…");
+    const r = await repBulkBuy(env, from, parts[2], parts[3]);
+    if (!r.orders?.length) return send(env, id, `❌ ${r.error || "خرید انجام نشد."}`,
+      { reply_markup: { inline_keyboard: [[{ text: "👑 پنل نمایندگی", callback_data: "rep:panel" }]] } });
+    const lines = r.orders.map((o, i) =>
+      `${fa(i + 1)}. کد ${o.id}${o.link ? `\n<code>${esc(o.link)}</code>` : " · ⏳ در انتظار تحویل"}`);
+    return sendHtml(env, id,
+      `✅ ${fa(r.orders.length)} سرویس خریداری شد · مبلغ کل ${toman(r.total)}\n\n${lines.join("\n\n")}` +
+      (r.error ? `\n\n⚠️ ادامه‌ی خرید متوقف شد: ${esc(r.error)}` : ""),
+      { reply_markup: { inline_keyboard: [[{ text: "👑 پنل نمایندگی", callback_data: "rep:panel" }]] } });
+  }
+  if (act === "trial") {
+    const info = await repTrialInfo(env, rep);
+    if (!info.enabled || !info.limit) return answer(env, cb, "گرفتن تست برای نمایندگی تو فعال نیست.", true);
+    if (!info.remaining) return answer(env, cb, "سهمیه‌ی تستت تمام شده است.", true);
+    const qtys = [1, 2, 3, 5, 10].filter((q) => q <= info.remaining);
+    if (!qtys.includes(info.remaining) && info.remaining <= 20) qtys.push(info.remaining);
+    const rows = [qtys.map((q) => ({ text: `${fa(q)} تست`, callback_data: `rep:trialgo:${q}` }))];
+    rows.push([{ text: "↩️ پنل نمایندگی", callback_data: "rep:panel" }]);
+    await edit(`🎁 گرفتن تست\nسهمیه: ${fa(info.remaining)} باقی‌مانده از ${fa(info.limit)} (${REP_PERIOD_FA[info.period]})\nچند تست می‌خواهی؟`,
+      { inline_keyboard: rows });
+    return answer(env, cb);
+  }
+  if (act === "trialgo") {
+    await answer(env, cb, "در حال ساخت تست…");
+    const r = await repTrialClaim(env, from, parts[2]);
+    if (!r.links?.length) return send(env, id, `❌ ${r.error || "تست ساخته نشد."}`);
+    return sendHtml(env, id,
+      `🎁 ${fa(r.links.length)} تست آماده است (باقی‌مانده‌ی سهمیه: ${fa(r.remaining)}):\n\n` +
+      r.links.map((l, i) => `${fa(i + 1)}. <code>${esc(l)}</code>`).join("\n\n") +
+      (r.error ? `\n\n⚠️ ادامه متوقف شد: ${esc(r.error)}` : ""),
+      { reply_markup: { inline_keyboard: [[{ text: "👑 پنل نمایندگی", callback_data: "rep:panel" }]] } });
+  }
+  return answer(env, cb, "درخواست نامعتبر است.", true);
+}
+
+// ---------- مدیریت نمایندگان (ربات؛ فقط ادمین اصلی) ----------
+async function repAdminListView(env) {
+  const d = await repAdminData(env);
+  const rows = [];
+  for (const r of d.requests)
+    rows.push([{ text: `🤝 درخواست #${r.id} · ${r.brand} · ${r.user_id}`, callback_data: `radm:req:${r.id}` }]);
+  for (const r of d.reps)
+    rows.push([{ text: `👑 ${r.brand || r.name || "نماینده"} · ${r.user_id} · تخفیف ${fa(r.discount)}٪${r.active ? "" : " (غیرفعال)"}`, callback_data: `radm:rep:${r.user_id}` }]);
+  rows.push([{ text: "📢 پیام به همه‌ی نمایندگان", callback_data: "radm:bcast" }]);
+  rows.push([{ text: "↩️ پنل مدیریت", callback_data: "adm:home" }]);
+  const text = "👑 مدیریت نمایندگان\n\n" +
+    `🤝 درخواست در انتظار: ${fa(d.requests.length)}\n👑 نماینده: ${fa(d.reps.length)}` +
+    (d.requests.length || d.reps.length ? "\n\nبرای بررسی یا ویرایش، یکی را انتخاب کن:" : "\n\nفعلاً درخواستی نیست.");
+  return { text, kb: { inline_keyboard: rows } };
+}
+
+async function repAdminDetailView(env, uid) {
+  await ensureRep(env);
+  const rep = await db(env, "SELECT * FROM reps WHERE user_id = ?", uid).first();
+  if (!rep) return null;
+  const [stats, u, trial] = await Promise.all([
+    repStats(env, uid),
+    db(env, "SELECT full_name, username, balance FROM users WHERE user_id = ?", uid).first(),
+    repTrialInfo(env, rep),
+  ]);
+  const text =
+    `👑 نماینده ${uid}\n` +
+    `🏷 برند: ${rep.brand || "—"} · 📞 ${rep.contact || "—"}\n` +
+    `👤 ${u?.full_name || "—"}${u?.username ? " (@" + u.username + ")" : ""} · موجودی ${toman(u?.balance || 0)}\n` +
+    `وضعیت: ${rep.active ? "🟢 فعال" : "🔴 غیرفعال"}\n\n` +
+    `🏷 تخفیف نمایندگی: ${fa(rep.discount)}٪\n🧾 سقف خرید روزانه: ${fa(rep.daily_limit)}\n📦 سقف خرید گروهی: ${fa(rep.bulk_max)}\n` +
+    `🎁 تست: ${trial.enabled ? "فعال" : "غیرفعال"} · سهمیه ${fa(rep.trial_limit)} (${REP_PERIOD_FA[rep.trial_period]}) · باقی‌مانده ${fa(trial.remaining)}\n\n` +
+    `📊 فروش تحویل‌شده: امروز ${fa(stats.today.n)} · این ماه ${fa(stats.month.n)} · کل ${fa(stats.total.n)} عدد (${toman(stats.total.sum)}) · سهم ${fa(stats.share)}٪`;
+  const kb = { inline_keyboard: [
+    [{ text: "✏️ تخفیف ٪", callback_data: `radm:set:${uid}:discount` }, { text: "✏️ سقف روزانه", callback_data: `radm:set:${uid}:daily_limit` }],
+    [{ text: "✏️ سقف خرید گروهی", callback_data: `radm:set:${uid}:bulk_max` }, { text: rep.active ? "🔴 غیرفعال کردن" : "🟢 فعال کردن", callback_data: `radm:tog:${uid}` }],
+    [{ text: trial.enabled ? "🎁 بستن اجازه‌ی تست" : "🎁 اجازه گرفتن تست", callback_data: `radm:ttog:${uid}` }, { text: "✏️ تعداد تست مجاز", callback_data: `radm:set:${uid}:trial_limit` }],
+    [{ text: `🔁 دوره سهمیه تست: ${REP_PERIOD_FA[rep.trial_period]}`, callback_data: `radm:tper:${uid}` }],
+    [{ text: "🗑 حذف نماینده", callback_data: `radm:del:${uid}` }],
+    [{ text: "↩️ لیست نمایندگان", callback_data: "radm:list" }],
+  ] };
+  return { text, kb };
+}
+
+const REP_SET_PROMPTS = {
+  discount: "درصد تخفیف نمایندگی را بفرست (۰ تا ۹۰؛ ۰ یعنی بدون تخفیف).",
+  daily_limit: "سقف خرید روزانه را بفرست (۰ تا ۱۰۰۰؛ ۰ یعنی خرید بسته است).",
+  bulk_max: "سقف خرید گروهی در هر بار را بفرست (۱ تا ۲۰).",
+  trial_limit: "تعداد تست مجاز در هر دوره را بفرست (۰ تا ۱۰۰۰).",
+};
+
+async function repAdminCallback(cb, env, data) {
+  const actor = cb.from.id;
+  if (actor !== superAdminId(env)) return answer(env, cb, "مدیریت نمایندگان فقط با ادمین اصلی است.", true);
+  const parts = data.split(":");
+  const act = parts[1];
+  const edit = (text, kb) => editAny(env, cb, text, kb);
+  const showList = async (toast) => {
+    const v = await repAdminListView(env);
+    await edit(v.text, v.kb);
+    return answer(env, cb, toast || "");
+  };
+  const showDetail = async (uid, toast) => {
+    const v = await repAdminDetailView(env, uid);
+    if (!v) return showList("نماینده پیدا نشد.");
+    await edit(v.text, v.kb);
+    return answer(env, cb, toast || "");
+  };
+
+  if (act === "list") return showList();
+  if (act === "req") {
+    await ensureRep(env);
+    const r = await db(env, "SELECT * FROM rep_requests WHERE id = ?", toInt(parts[2])).first();
+    if (!r) return answer(env, cb, "درخواست پیدا نشد.", true);
+    await edit(
+      `🤝 درخواست نمایندگی #${r.id} (${r.status === "pending" ? "در انتظار" : r.status})\n\n👤 ${r.full_name || "—"}${r.username ? " (@" + r.username + ")" : ""} · ${r.user_id}\n🏷 برند: ${r.brand}\n📞 راه ارتباط: ${r.contact}\n📈 فروش تقریبی: ${r.sales}` +
+      (r.note ? `\n📝 توضیح: ${r.note}` : ""),
+      { inline_keyboard: r.status === "pending" ? [
+        [{ text: "✅ تأیید (۰٪ / سقف ۲۰ / گروهی ۱۰)", callback_data: `radm:reqok:${r.id}` }],
+        [{ text: "❌ رد درخواست", callback_data: `radm:reqno:${r.id}` }],
+        [{ text: "↩️ لیست نمایندگان", callback_data: "radm:list" }],
+      ] : [[{ text: "↩️ لیست نمایندگان", callback_data: "radm:list" }]] });
+    return answer(env, cb);
+  }
+  if (act === "reqok" || act === "reqno") {
+    const r = await repDecide(env, actor, parts[2], act === "reqok");
+    if (!r.ok) return answer(env, cb, r.error, true);
+    await edit(`${act === "reqok" ? "✅ نمایندگی تأیید شد" : "❌ درخواست رد شد"} (کاربر ${r.user_id}).`,
+      { inline_keyboard: [[{ text: "👑 مدیریت نمایندگان", callback_data: "radm:list" }]] });
+    return answer(env, cb, "ثبت شد.");
+  }
+  if (act === "rep") return showDetail(toInt(parts[2]));
+  if (act === "set") {
+    const uid = toInt(parts[2]), field = parts[3];
+    if (!uid || !REP_SET_PROMPTS[field]) return answer(env, cb, "درخواست نامعتبر است.", true);
+    await setState(env, actor, "repadm", JSON.stringify({ act: "set", uid, field }));
+    await answer(env, cb);
+    return send(env, actor, `${REP_SET_PROMPTS[field]}\nبرای انصراف: /cancel`);
+  }
+  if (act === "tog" || act === "ttog" || act === "tper") {
+    const uid = toInt(parts[2]);
+    await ensureRep(env);
+    const rep = uid && (await db(env, "SELECT * FROM reps WHERE user_id = ?", uid).first());
+    if (!rep) return answer(env, cb, "نماینده پیدا نشد.", true);
+    const r = act === "tog"
+      ? await repUpdate(env, actor, uid, { active: rep.active ? 0 : 1 })
+      : act === "ttog"
+        ? await repTrialUpdate(env, actor, uid, { trial_enabled: rep.trial_enabled ? 0 : 1 })
+        : await repTrialUpdate(env, actor, uid, {
+            trial_period: rep.trial_period === "forever" ? "daily" : rep.trial_period === "daily" ? "monthly" : "forever" });
+    if (!r.ok) return answer(env, cb, r.error, true);
+    return showDetail(uid, "ذخیره شد.");
+  }
+  if (act === "del") {
+    const uid = toInt(parts[2]);
+    await answer(env, cb);
+    return send(env, actor, `نماینده‌ی ${uid} حذف شود؟ (سرویس‌ها و موجودی‌اش می‌ماند و به او خبر داده می‌شود)`,
+      { reply_markup: { inline_keyboard: [
+        [{ text: "🗑 بله، حذف شود", callback_data: `radm:delY:${uid}` }],
+        [{ text: "↩️ انصراف", callback_data: `radm:rep:${uid}` }],
+      ] } });
+  }
+  if (act === "delY") {
+    const r = await repDelete(env, actor, parts[2]);
+    if (!r.ok) return answer(env, cb, r.error, true);
+    await answer(env, cb, "حذف شد.");
+    const v = await repAdminListView(env);
+    return send(env, actor, v.text, { reply_markup: v.kb });
+  }
+  if (act === "bcast") {
+    await setState(env, actor, "repadm", JSON.stringify({ act: "bcast" }));
+    await answer(env, cb);
+    return send(env, actor, "📢 متن پیام برای همه‌ی نمایندگان فعال را بفرست.\nبرای انصراف: /cancel");
+  }
+  return answer(env, cb, "درخواست نامعتبر است.", true);
+}
+
+async function repAdminText(env, m, st, text) {
+  const actor = m.from.id;
+  let f;
+  try { f = JSON.parse(st.payload || "{}"); } catch { f = {}; }
+  if (f.act === "bcast") {
+    const r = await repBroadcast(env, actor, text);
+    if (!r.ok) return send(env, actor, `${r.error}\nدوباره بفرست یا /cancel بزن.`);
+    await clearState(env, actor);
+    const v = await repAdminListView(env);
+    await send(env, actor, `✅ پیام برای نمایندگان ارسال شد: موفق ${fa(r.sent)} · ناموفق ${fa(r.failed)} از ${fa(r.total)}`);
+    return send(env, actor, v.text, { reply_markup: v.kb });
+  }
+  if (f.act === "set" && REP_SET_PROMPTS[f.field]) {
+    const r = f.field === "trial_limit"
+      ? await repTrialUpdate(env, actor, f.uid, { trial_limit: text })
+      : await repUpdate(env, actor, f.uid, { [f.field]: text });
+    if (!r.ok) return send(env, actor, `${r.error}\nدوباره بفرست یا /cancel بزن.`);
+    await clearState(env, actor);
+    await send(env, actor, "✅ ذخیره شد.");
+    const v = await repAdminDetailView(env, f.uid);
+    return v && send(env, actor, v.text, { reply_markup: v.kb });
+  }
+  await clearState(env, actor);
+  return send(env, actor, "از دکمه‌های منو استفاده کن 👇", { reply_markup: mainMenu(env, isAdmin(env, actor), actor) });
+}
+
+// ---------- API مینی‌اپ نماینده: GET وضعیت/آمار/پلن‌ها، POST apply|bulk|trial ----------
+async function repApi(request, env, url, R) {
+  const user = await userFromInitData(request.headers.get("Authorization"), env);
+  if (!user) return R({ ok: false, error: "unauthorized" }, 401);
+  await ensureRep(env);
+  if (await limited(env, `api:rep:${user.id}`, 30, 60))
+    return R({ ok: false, error: "تعداد درخواست‌ها زیاد است. کمی صبر کن." }, 429);
+  if (request.method === "GET") {
+    const [rep, pend, me, catalog] = await Promise.all([
+      getRep(env, user.id),
+      db(env, "SELECT id, brand, created_at FROM rep_requests WHERE user_id = ? AND status = 'pending'", user.id).first(),
+      db(env, "SELECT balance FROM users WHERE user_id = ?", user.id).first(),
+      publicCatalog(env),
+    ]);
+    return R({
+      ok: true, is_rep: !!rep, pending: pend || null, balance: me?.balance || 0, catalog,
+      rep: rep ? {
+        brand: rep.brand, contact: rep.contact, discount: rep.discount,
+        daily_limit: rep.daily_limit, bulk_max: rep.bulk_max,
+        cap_used: await repCapUsed(env, user.id),
+        stats: await repStats(env, user.id),
+        trial: await repTrialInfo(env, rep),
+      } : null,
+    });
+  }
+  if (request.method !== "POST") return R({ ok: false, error: "درخواست نامعتبر است." }, 405);
+  const raw = await request.text();
+  if (raw.length > 4000) return R({ ok: false, error: "درخواست نامعتبر است." }, 413);
+  let body;
+  try { body = JSON.parse(raw); } catch { return R({ ok: false, error: "درخواست نامعتبر است." }, 400); }
+  const a = String(body?.action || "");
+  if (a === "apply") {
+    const r = await repApply(env, user, body);
+    return r.error ? R({ ok: false, error: r.error, field: r.field }, 400) : R({ ok: true, id: r.id });
+  }
+  if (a === "bulk") {
+    const r = await repBulkBuy(env, user, body.plan_id, body.qty);
+    // خرید ناقص هم ok برمی‌گردد تا لینک‌های تحویل‌شده در مینی‌اپ گم نشود
+    if (r.error && !r.orders?.length) return R({ ok: false, error: r.error }, 400);
+    return R({ ok: true, ...r });
+  }
+  if (a === "trial") {
+    const r = await repTrialClaim(env, user, body.qty);
+    if (r.error && !r.links?.length) return R({ ok: false, error: r.error }, 400);
+    return R({ ok: true, ...r });
+  }
+  return R({ ok: false, error: "عملیات نامعتبر است." }, 400);
+}
+
+// ---------- API پنل وب: GET/POST /admin/api/reps (احراز هویت در handleAdmin انجام شده) ----------
+// توجه: handleAdmin بدنه‌ی POST را قبلاً parse کرده؛ همان body را بگیر، request را دوباره نخوان.
+async function repSiteApi(env, request, route, body, AR) {
+  if (route !== "reps") return null;
+  if (request.method === "POST" && body && ["menuget","menuset","miniset"].includes(body.action)) {
+    await refreshMenuOff(env, true);
+    if (body.action === "menuget") return AR({ ok: true,
+      items: MENU_ITEMS.map(([key,label]) => ({ key, label, off: !!_menuOff[key] })),
+      mini: MINI_ITEMS.map(([key,label]) => ({ key, label, off: !!_miniOff[key] })) });
+    const list = body.action === "menuset" ? MENU_ITEMS : MINI_ITEMS;
+    if (!list.some(([k]) => k === body.key)) return AR({ ok: false, error: "گزینه نامعتبر است." }, 400);
+    await setSetting(env, (body.action === "menuset" ? "menu_off_" : "mini_off_") + body.key, body.off ? "1" : "0");
+    await refreshMenuOff(env, true);
+    return AR({ ok: true });
+  }
+  await ensureRep(env);
+  if (request.method === "GET") return AR({ ok: true, ...(await repAdminData(env)) });
+  if (request.method === "POST") {
+    const r = await repAdminAction(env, 0, body || {});
+    return AR(r, r.ok ? 200 : 400);
+  }
+  return AR({ ok: false, error: "درخواست نامعتبر است." }, 405);
+}
+
 
 // ---------- پنل مدیریت (داخل ربات) ----------
 
@@ -4974,6 +6351,7 @@ async function adminPanelView(env) {
       { text: "📦 مدیریت بسته‌ها", callback_data: "adm:plans" },
       { text: "❓ راهنما", callback_data: "adm:help" },
     ],
+    [{ text: "👑 مدیریت نمایندگان", callback_data: "radm:list" }],
     [{ text: "🔄 بروزرسانی", callback_data: "adm:home" }],
   ] };
   return { text, kb };
@@ -5635,7 +7013,7 @@ async function adminExtra(env, request, route, q, body, AR) {
       "INSERT INTO broadcasts (kind, content, total, status, created_at, created_by) VALUES ('text', ?, ?, 'sending', ?, 0)",
       text, n.n, now()).run();
     const b = await db(env, "SELECT * FROM broadcasts WHERE id = ?", r.meta.last_row_id).first();
-    const result = await bcProcess(env, b.id);
+    const result = await bcKick(env, b.id, superAdminId(env) || null);
     return AR({ ok: true, sent: result.sent, failed: result.failed, total: result.total, pending: !result.done });
   }
 
